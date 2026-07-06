@@ -1,20 +1,43 @@
+import { useEffect, useState } from 'react';
+import { getSpecies } from './species';
+import SpeciesCard from './ui/SpeciesCard';
+
 function App() {
+  const [species, setSpecies] = useState(null);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    async function loadSpecies() {
+      try {
+        const data = await getSpecies('capybara');
+        setSpecies(data);
+      } catch (err) {
+        setError(err.message);
+      }
+    }
+
+    loadSpecies();
+  }, []);
+
+  if (error) {
+    return (
+      <main className="min-h-screen bg-red-950 text-white flex items-center justify-center p-6">
+        <p>{error}</p>
+      </main>
+    );
+  }
+
+  if (!species) {
+    return (
+      <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+        <p>Cargando especie...</p>
+      </main>
+    );
+  }
+
   return (
-    <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-6">
-      <section className="max-w-2xl text-center">
-        <p className="mb-4 text-sm uppercase tracking-[0.3em] text-emerald-400">
-          WebAR Educativo
-        </p>
-
-        <h1 className="text-4xl font-bold sm:text-6xl">
-          BioAR Beni
-        </h1>
-
-        <p className="mt-6 text-lg text-slate-300">
-          Aplicación WebAR educativa para visualizar flora y fauna representativa
-          del departamento del Beni, Bolivia.
-        </p>
-      </section>
+    <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6">
+      <SpeciesCard species={species} />
     </main>
   );
 }

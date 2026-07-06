@@ -1,0 +1,32 @@
+{
+  "identity": {
+    "id": "capybara",
+    "commonName": "Capibara",
+    "scientificName": "Hydrochoerus hydrochaeris",
+    "class": "Mammalia"
+  },
+  "information": {
+    "characteristics": [
+      "Es el roedor más grande del mundo.",
+      "Tiene cuerpo robusto y patas cortas.",
+      "Es un animal semiacuático.",
+      "Vive generalmente en grupos.",
+      "Es un excelente nadador."
+    ],
+    "distribution": "Habita en zonas tropicales y subtropicales de Sudamérica. En Bolivia se encuentra principalmente en tierras bajas, cerca de ríos, lagunas, humedales y sabanas inundables como las del Beni.",
+    "curiosities": [
+      "Puede permanecer varios minutos bajo el agua.",
+      "Sus ojos, orejas y narinas están ubicados en la parte superior de la cabeza.",
+      "Suele descansar cerca del agua para escapar rápidamente de depredadores."
+    ]
+  },
+  "media": {
+    "model": "/models/capybara.glb",
+    "targetImage": "/targets/capybara.jpg"
+  },
+  "ar": {
+    "scale": 1,
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0]
+  }
+}
