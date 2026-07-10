@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "spotted-paca",
+    "commonName": "Jochi pintado",
+    "scientificName": "Cuniculus paca",
+    "class": "Mammalia"
+  },
+  "information": {
+    "characteristics": [
+      "Es un roedor de gran tamaño característico de los bosques tropicales.",
+      "Presenta manchas blancas alineadas en ambos costados del cuerpo.",
+      "Posee hábitos principalmente nocturnos.",
+      "Es un excelente nadador y utiliza el agua para escapar de los depredadores.",
+      "Se alimenta principalmente de frutos, semillas y vegetación."
+    ],
+    "distribution": "Se encuentra en gran parte de América tropical. En Bolivia habita los bosques húmedos del departamento del Beni y otras regiones amazónicas.",
+    "curiosities": [
+      "Es uno de los roedores silvestres más grandes de Sudamérica.",
+      "Puede permanecer varios minutos bajo el agua para protegerse.",
+      "Cumple un papel importante en la dispersión de semillas."
+    ]
+  },
+  "media": {
+    "model": "/models/SpottedPaca.glb",
+    "targetImage": "/images/spotted-paca-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 5,
+    "scale": 0.72,
+    "position": [
+      0,
+      -0.20,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

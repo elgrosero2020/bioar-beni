@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "bolivian-river-dolphin",
+    "commonName": "Bufeo boliviano",
+    "scientificName": "Inia boliviensis",
+    "class": "Mammalia"
+  },
+  "information": {
+    "characteristics": [
+      "Es un delfín de agua dulce endémico de Bolivia.",
+      "Posee un hocico largo y delgado adaptado para capturar peces.",
+      "Su cuello es muy flexible, permitiéndole maniobrar entre la vegetación inundada.",
+      "Su color varía entre gris y rosado conforme envejece.",
+      "Habita exclusivamente en ríos y lagunas amazónicas."
+    ],
+    "distribution": "Se distribuye en la cuenca alta del río Madeira, principalmente en los departamentos de Beni, Pando y Santa Cruz.",
+    "curiosities": [
+      "Fue reconocido como una especie distinta del delfín amazónico en 2012.",
+      "Es considerado un símbolo de la Amazonía boliviana.",
+      "Utiliza la ecolocalización para orientarse y localizar presas en aguas turbias."
+    ]
+  },
+  "media": {
+    "model": "/models/BolivianRiverDolphin.glb",
+    "targetImage": "/images/bolivian-river-dolphin-target.png"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 4,
+    "scale": 0.75,
+    "position": [
+      0,
+      -0.18,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

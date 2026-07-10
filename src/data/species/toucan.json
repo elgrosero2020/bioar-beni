@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "toucan",
+    "commonName": "Tucán",
+    "scientificName": "Ramphastos toco",
+    "class": "Aves"
+  },
+  "information": {
+    "characteristics": [
+      "Es un ave tropical reconocida por su pico grande y colorido.",
+      "Posee plumaje principalmente negro con zonas blancas, amarillas o rojizas.",
+      "Su pico, aunque parece pesado, es liviano debido a su estructura interna.",
+      "Se alimenta principalmente de frutos, aunque también consume insectos y pequeños vertebrados.",
+      "Habita en bosques tropicales, bosques de galería y zonas arboladas."
+    ],
+    "distribution": "Se distribuye en diferentes regiones de Sudamérica. En Bolivia puede encontrarse en bosques y sabanas arboladas de las tierras bajas, incluyendo sectores del departamento del Beni.",
+    "curiosities": [
+      "Su pico ayuda a regular la temperatura corporal.",
+      "Contribuye a la dispersión de semillas al consumir frutos.",
+      "Puede utilizar su pico para alcanzar alimentos ubicados en ramas delgadas."
+    ]
+  },
+  "media": {
+    "model": "/models/Toucan.glb",
+    "targetImage": "/images/toucan-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 7,
+    "scale": 0.68,
+    "position": [
+      0,
+      -0.18,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

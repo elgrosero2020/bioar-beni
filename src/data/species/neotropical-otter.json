@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "neotropical-otter",
+    "commonName": "Nutria de río",
+    "scientificName": "Lontra longicaudis",
+    "class": "Mammalia"
+  },
+  "information": {
+    "characteristics": [
+      "Es un mamífero semiacuático de cuerpo alargado y ágil.",
+      "Posee patas cortas, cola larga y musculosa, y pelaje denso.",
+      "Es una excelente nadadora y puede permanecer bajo el agua durante varios minutos.",
+      "Se alimenta principalmente de peces, crustáceos, anfibios y pequeños vertebrados.",
+      "Suele habitar cerca de ríos, lagunas, arroyos y humedales."
+    ],
+    "distribution": "Se distribuye en diferentes regiones de América Central y América del Sur. En Bolivia habita principalmente ríos, lagunas y humedales de las tierras bajas, incluyendo ecosistemas acuáticos del departamento del Beni.",
+    "curiosities": [
+      "Utiliza sus bigotes sensibles para detectar movimientos en el agua.",
+      "Cumple una función importante en el equilibrio de los ecosistemas acuáticos.",
+      "Puede desplazarse con rapidez tanto en el agua como en tierra."
+    ]
+  },
+  "media": {
+    "model": "/models/NeotropicalOtter.glb",
+    "targetImage": "/images/neotropical-otter-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 6,
+    "scale": 0.72,
+    "position": [
+      0,
+      -0.2,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}
