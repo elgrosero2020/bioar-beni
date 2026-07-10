@@ -25,7 +25,7 @@
     "targetImage": "/images/capybara-target.jpeg"
   },
   "ar": {
-    "target": "/targets/capybara.mind",
+    "target": "/targets/species.mind",
     "targetIndex": 0,
     "scale": 0.75,
     "position": [0, -0.2, 0.05],
