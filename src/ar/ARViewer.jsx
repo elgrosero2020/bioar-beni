@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import SpeciesInfoPanel from '../ui/SpeciesInfoPanel.jsx';
 import ARControls from '../ui/ARControls.jsx';
 import FloatingSpeciesLabel from '../ui/FloatingSpeciesLabel.jsx';
+import ARLoadingOverlay from '../ui/ARLoadingOverlay.jsx';
 
 const THREE_URL =
   'https://unpkg.com/three@0.160.0/build/three.module.js';
@@ -13,14 +14,14 @@ const MINDAR_URL =
   'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
 
 function removeMindARArtifacts(containerElement) {
-  const mindARSelectors = [
+  const selectors = [
     '.mindar-ui-overlay',
     '.mindar-ui-loading',
     '.mindar-ui-scanning',
     '.mindar-ui-compatibility',
   ];
 
-  mindARSelectors.forEach((selector) => {
+  selectors.forEach((selector) => {
     document.querySelectorAll(selector).forEach((element) => {
       element.remove();
     });
@@ -30,10 +31,7 @@ function removeMindARArtifacts(containerElement) {
     const stream = videoElement.srcObject;
 
     if (stream) {
-      stream.getTracks().forEach((track) => {
-        track.stop();
-      });
-
+      stream.getTracks().forEach((track) => track.stop());
       videoElement.srcObject = null;
     }
 
@@ -43,9 +41,7 @@ function removeMindARArtifacts(containerElement) {
   if (containerElement) {
     containerElement
       .querySelectorAll('canvas, video')
-      .forEach((element) => {
-        element.remove();
-      });
+      .forEach((element) => element.remove());
 
     containerElement.replaceChildren();
   }
@@ -56,21 +52,22 @@ function ARViewer({ speciesList }) {
   const mindarRef = useRef(null);
   const modelEntriesRef = useRef(new Map());
   const activeSpeciesIdRef = useRef(null);
-  const cleanupTimersRef = useRef([]);
 
   const [status, setStatus] = useState(
     'Preparando realidad aumentada...',
   );
-
   const [error, setError] = useState(null);
   const [activeSpecies, setActiveSpecies] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    const containerElement = containerRef.current;
 
     async function initializeAR() {
       try {
+        setIsInitializing(true);
         setError(null);
         setStatus('Cargando realidad aumentada...');
 
@@ -91,17 +88,15 @@ function ARViewer({ speciesList }) {
 
         if (
           cancelled ||
-          !containerRef.current ||
+          !containerElement ||
           speciesList.length === 0
         ) {
           return;
         }
 
-        const sharedTargetFile = speciesList[0].ar.target;
-
         const mindarThree = new MindARThree({
-          container: containerRef.current,
-          imageTargetSrc: sharedTargetFile,
+          container: containerElement,
+          imageTargetSrc: speciesList[0].ar.target,
         });
 
         mindarRef.current = mindarThree;
@@ -121,7 +116,6 @@ function ARViewer({ speciesList }) {
 
         async function loadSpeciesModel(species, anchor) {
           const speciesId = species.identity.id;
-
           const existingEntry =
             modelEntriesRef.current.get(speciesId);
 
@@ -142,10 +136,8 @@ function ARViewer({ speciesList }) {
           }
 
           const model = gltf.scene;
-
-          const boundingBox = new THREE.Box3().setFromObject(
-            model,
-          );
+          const boundingBox =
+            new THREE.Box3().setFromObject(model);
 
           const modelSize = boundingBox.getSize(
             new THREE.Vector3(),
@@ -219,7 +211,6 @@ function ARViewer({ speciesList }) {
             const speciesId = species.identity.id;
 
             activeSpeciesIdRef.current = speciesId;
-
             setActiveSpecies(species);
             setIsPanelOpen(true);
             setStatus(
@@ -261,7 +252,6 @@ function ARViewer({ speciesList }) {
             }
 
             activeSpeciesIdRef.current = null;
-
             setActiveSpecies(null);
             setIsPanelOpen(false);
 
@@ -281,7 +271,7 @@ function ARViewer({ speciesList }) {
         }
 
         const videoElement =
-          containerRef.current?.querySelector('video') ||
+          containerElement.querySelector('video') ||
           document.querySelector('video');
 
         if (videoElement) {
@@ -302,15 +292,17 @@ function ARViewer({ speciesList }) {
 
         renderer.setClearColor(0x000000, 0);
 
-        setStatus('Busca la imagen de una especie');
-
         renderer.setAnimationLoop(() => {
           renderer.render(scene, camera);
         });
+
+        setStatus('Busca la imagen de una especie');
+        setIsInitializing(false);
       } catch (arError) {
         console.error('Error al iniciar BioAR:', arError);
 
         if (!cancelled) {
+          setIsInitializing(false);
           setError(
             arError.message ||
               'No se pudo iniciar el reconocimiento.',
@@ -323,17 +315,9 @@ function ARViewer({ speciesList }) {
 
     return () => {
       cancelled = true;
-
       activeSpeciesIdRef.current = null;
       modelEntriesRef.current.clear();
 
-      cleanupTimersRef.current.forEach((timerId) => {
-        window.clearTimeout(timerId);
-      });
-
-      cleanupTimersRef.current = [];
-
-      const containerElement = containerRef.current;
       const mindarThree = mindarRef.current;
 
       if (mindarThree) {
@@ -367,18 +351,13 @@ function ARViewer({ speciesList }) {
 
       removeMindARArtifacts(containerElement);
 
-      const firstCleanupTimer = window.setTimeout(() => {
+      window.setTimeout(() => {
         removeMindARArtifacts(containerElement);
-      }, 100);
+      }, 150);
 
-      const secondCleanupTimer = window.setTimeout(() => {
+      window.setTimeout(() => {
         removeMindARArtifacts(containerElement);
-      }, 300);
-
-      cleanupTimersRef.current = [
-        firstCleanupTimer,
-        secondCleanupTimer,
-      ];
+      }, 400);
     };
   }, [speciesList]);
 
@@ -395,22 +374,18 @@ function ARViewer({ speciesList }) {
   function rotateModel(amount) {
     const entry = getActiveModelEntry();
 
-    if (!entry) {
-      return;
+    if (entry) {
+      entry.root.rotation.y += amount;
     }
-
-    entry.root.rotation.y += amount;
   }
 
   function moveModel(x, y) {
     const entry = getActiveModelEntry();
 
-    if (!entry) {
-      return;
+    if (entry) {
+      entry.root.position.x += x;
+      entry.root.position.y += y;
     }
-
-    entry.root.position.x += x;
-    entry.root.position.y += y;
   }
 
   function zoomModel(multiplier) {
@@ -442,17 +417,9 @@ function ARViewer({ speciesList }) {
       return;
     }
 
-    entry.root.position.set(
-      ...entry.initialPosition,
-    );
-
-    entry.root.rotation.set(
-      ...entry.initialRotation,
-    );
-
-    entry.root.scale.setScalar(
-      entry.initialScale,
-    );
+    entry.root.position.set(...entry.initialPosition);
+    entry.root.rotation.set(...entry.initialRotation);
+    entry.root.scale.setScalar(entry.initialScale);
   }
 
   const isDetected = Boolean(activeSpecies);
@@ -464,7 +431,7 @@ function ARViewer({ speciesList }) {
         className="absolute inset-0 z-0 h-full w-full overflow-hidden"
       />
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5 pr-24 sm:pr-48">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5 pr-36 sm:pr-48">
         <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-400">
           BioAR Beni
         </p>
@@ -481,18 +448,14 @@ function ARViewer({ speciesList }) {
           </p>
         )}
 
-        {error ? (
-          <p className="mt-3 max-w-md rounded-lg bg-red-950/90 p-3 text-sm text-red-200">
-            {error}
-          </p>
-        ) : (
+        {!error && (
           <p className="mt-2 text-sm text-slate-200">
             {status}
           </p>
         )}
       </header>
 
-      {!error && !isDetected && (
+      {!error && !isDetected && !isInitializing && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="h-64 w-80 rounded-3xl border-2 border-white/80 shadow-lg sm:h-80 sm:w-[30rem]" />
         </div>
@@ -536,6 +499,13 @@ function ARViewer({ speciesList }) {
             : 'Coloca una imagen objetivo dentro del recuadro.'}
         </p>
       </footer>
+
+      <ARLoadingOverlay
+        isVisible={isInitializing}
+        status={status}
+        error={error}
+        onRetry={() => window.location.reload()}
+      />
     </main>
   );
 }

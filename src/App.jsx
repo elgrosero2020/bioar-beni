@@ -39,8 +39,8 @@ function HelpScreen({ onBack, onStartAR }) {
             </h2>
 
             <p className="mt-3 leading-7 text-slate-300">
-              Al iniciar la experiencia, autoriza el acceso
-              a la cámara del dispositivo.
+              Al iniciar la experiencia, autoriza el acceso a la cámara
+              del dispositivo.
             </p>
           </article>
 
@@ -54,8 +54,8 @@ function HelpScreen({ onBack, onStartAR }) {
             </h2>
 
             <p className="mt-3 leading-7 text-slate-300">
-              Coloca una imagen objetivo completa dentro
-              del recuadro de reconocimiento.
+              Coloca una imagen objetivo completa dentro del recuadro
+              de reconocimiento.
             </p>
           </article>
 
@@ -69,34 +69,22 @@ function HelpScreen({ onBack, onStartAR }) {
             </h2>
 
             <p className="mt-3 leading-7 text-slate-300">
-              Consulta la información y utiliza los
-              controles para rotar, mover y acercar el
-              modelo.
+              Consulta la información y utiliza los controles para
+              rotar, mover, acercar o restablecer el modelo.
             </p>
           </article>
         </section>
 
         <section className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
           <h2 className="text-2xl font-bold">
-            Recomendaciones para el reconocimiento
+            Recomendaciones
           </h2>
 
           <ul className="mt-5 space-y-3 text-slate-300">
-            <li>
-              Mantén la imagen completa y bien iluminada.
-            </li>
-            <li>
-              Evita reflejos intensos sobre la pantalla o
-              material impreso.
-            </li>
-            <li>
-              Mantén el dispositivo estable mientras se
-              realiza la detección.
-            </li>
-            <li>
-              Acerca o aleja la cámara si la imagen no es
-              reconocida inmediatamente.
-            </li>
+            <li>Mantén la imagen completa y bien iluminada.</li>
+            <li>Evita reflejos intensos sobre la imagen.</li>
+            <li>Mantén estable el dispositivo durante la detección.</li>
+            <li>Acerca o aleja la cámara si no reconoce el objetivo.</li>
           </ul>
 
           <button
@@ -114,8 +102,8 @@ function HelpScreen({ onBack, onStartAR }) {
 
 function App() {
   const [speciesList, setSpeciesList] = useState([]);
-  const [currentView, setCurrentView] =
-    useState('home');
+  const [currentView, setCurrentView] = useState('home');
+  const [arSession, setArSession] = useState(0);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -130,6 +118,15 @@ function App() {
 
     loadSpecies();
   }, []);
+
+  function startAR() {
+    setArSession((currentSession) => currentSession + 1);
+    setCurrentView('ar');
+  }
+
+  function leaveAR() {
+    setCurrentView('home');
+  }
 
   if (error) {
     return (
@@ -164,12 +161,15 @@ function App() {
   if (currentView === 'ar') {
     return (
       <div className="relative h-screen w-full overflow-hidden">
-        <ARViewer speciesList={speciesList} />
+        <ARViewer
+          key={arSession}
+          speciesList={speciesList}
+        />
 
         <button
           type="button"
-          onClick={() => setCurrentView('home')}
-          className="absolute right-4 top-4 z-50 rounded-xl border border-white/15 bg-slate-950/85 px-4 py-3 text-sm font-bold text-white shadow-xl backdrop-blur-md transition hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 sm:right-5 sm:top-5"
+          onClick={leaveAR}
+          className="absolute right-4 top-4 z-50 rounded-xl border border-white/15 bg-slate-950/90 px-4 py-3 text-sm font-bold text-white shadow-xl backdrop-blur-md transition hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 sm:right-5 sm:top-5"
         >
           <span className="sm:hidden">Inicio</span>
 
@@ -186,7 +186,7 @@ function App() {
       <SpeciesCatalog
         speciesList={speciesList}
         onBack={() => setCurrentView('home')}
-        onStartAR={() => setCurrentView('ar')}
+        onStartAR={startAR}
       />
     );
   }
@@ -195,7 +195,7 @@ function App() {
     return (
       <HelpScreen
         onBack={() => setCurrentView('home')}
-        onStartAR={() => setCurrentView('ar')}
+        onStartAR={startAR}
       />
     );
   }
@@ -203,10 +203,8 @@ function App() {
   return (
     <HomeScreen
       speciesCount={speciesList.length}
-      onStartAR={() => setCurrentView('ar')}
-      onOpenCatalog={() =>
-        setCurrentView('catalog')
-      }
+      onStartAR={startAR}
+      onOpenCatalog={() => setCurrentView('catalog')}
       onOpenHelp={() => setCurrentView('help')}
     />
   );
