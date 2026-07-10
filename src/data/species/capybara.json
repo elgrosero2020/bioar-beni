@@ -21,12 +21,14 @@
     ]
   },
   "media": {
-    "model": "/models/capybara.glb",
-    "targetImage": "/targets/capybara.jpg"
+    "model": "/models/Capybara.glb",
+    "targetImage": "/images/capybara-target.jpeg"
   },
   "ar": {
-    "scale": 1,
-    "position": [0, 0, 0],
-    "rotation": [0, 0, 0]
+    "target": "/targets/capybara.mind",
+    "targetIndex": 0,
+    "scale": 0.75,
+    "position": [0, -0.2, 0.05],
+    "rotation": [1.5707963267948966, 0, 0]
   }
 }

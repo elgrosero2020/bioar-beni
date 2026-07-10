@@ -9,7 +9,7 @@ const GLTF_LOADER_URL =
 const MINDAR_URL =
   'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
 
-function ARViewer() {
+function ARViewer({ species }) {
   const containerRef = useRef(null);
   const mindarRef = useRef(null);
 
@@ -46,13 +46,16 @@ function ARViewer() {
 
         const mindarThree = new MindARThree({
           container: containerRef.current,
-          imageTargetSrc: '/targets/capybara.mind',
+          imageTargetSrc: species.ar.target,
         });
 
         mindarRef.current = mindarThree;
 
         const { renderer, scene, camera } = mindarThree;
-        const anchor = mindarThree.addAnchor(0);
+
+        const anchor = mindarThree.addAnchor(
+          species.ar.targetIndex,
+        );
 
         scene.add(new THREE.AmbientLight(0xffffff, 2));
 
@@ -64,11 +67,13 @@ function ARViewer() {
         directionalLight.position.set(2, 4, 3);
         scene.add(directionalLight);
 
-        setStatus('Cargando modelo del capibara...');
+        setStatus(
+          `Cargando modelo de ${species.identity.commonName}...`,
+        );
 
         const loader = new GLTFLoader();
         const gltf = await loader.loadAsync(
-          '/models/Capybara.glb',
+          species.media.model,
         );
 
         if (cancelled) {
@@ -85,9 +90,6 @@ function ARViewer() {
           new THREE.Vector3(),
         );
 
-        /*
-         * Centra el modelo y coloca sus patas sobre el origen.
-         */
         model.position.set(
           -modelCenter.x,
           -boundingBox.min.y,
@@ -103,14 +105,12 @@ function ARViewer() {
         const modelRoot = new THREE.Group();
 
         modelRoot.add(model);
-        modelRoot.scale.setScalar(0.75 / largestDimension);
+        modelRoot.scale.setScalar(
+          species.ar.scale / largestDimension,
+        );
 
-        /*
-         * Ajusta la orientación para que el capibara
-         * sobresalga correctamente sobre la imagen objetivo.
-         */
-        modelRoot.rotation.set(Math.PI / 2, 0, 0);
-        modelRoot.position.set(0, -0.2, 0.05);
+        modelRoot.rotation.set(...species.ar.rotation);
+        modelRoot.position.set(...species.ar.position);
 
         model.traverse((child) => {
           if (child.isMesh) {
@@ -121,7 +121,9 @@ function ARViewer() {
         anchor.group.add(modelRoot);
 
         anchor.onTargetFound = () => {
-          setStatus('Capibara detectado');
+          setStatus(
+            `${species.identity.commonName} detectado`,
+          );
         };
 
         anchor.onTargetLost = () => {
@@ -161,7 +163,9 @@ function ARViewer() {
 
         renderer.setClearColor(0x000000, 0);
 
-        setStatus('Busca la imagen del capibara');
+        setStatus(
+          `Busca la imagen de ${species.identity.commonName}`,
+        );
 
         renderer.setAnimationLoop(() => {
           renderer.render(scene, camera);
@@ -191,7 +195,7 @@ function ARViewer() {
         mindarRef.current = null;
       }
     };
-  }, []);
+  }, [species]);
 
   return (
     <main className="relative h-screen w-full overflow-hidden text-white">
@@ -206,8 +210,12 @@ function ARViewer() {
         </p>
 
         <h1 className="mt-2 text-2xl font-bold">
-          Reconocimiento de capibara
+          Reconocimiento de {species.identity.commonName}
         </h1>
+
+        <p className="mt-1 text-sm italic text-slate-300">
+          {species.identity.scientificName}
+        </p>
 
         {error ? (
           <p className="mt-3 max-w-md rounded-lg bg-red-950/90 p-3 text-sm text-red-200">
