@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import SpeciesInfoPanel from '../ui/SpeciesInfoPanel.jsx';
+import ARControls from '../ui/ARControls.jsx';
 
 const THREE_URL =
   'https://unpkg.com/three@0.160.0/build/three.module.js';
@@ -12,11 +14,21 @@ const MINDAR_URL =
 function ARViewer({ species }) {
   const containerRef = useRef(null);
   const mindarRef = useRef(null);
+  const modelRootRef = useRef(null);
+
+  const initialTransformRef = useRef({
+    position: [...species.ar.position],
+    rotation: [...species.ar.rotation],
+    scale: 1,
+  });
 
   const [status, setStatus] = useState(
     'Preparando realidad aumentada...',
   );
+
   const [error, setError] = useState(null);
+  const [isDetected, setIsDetected] = useState(false);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +84,7 @@ function ARViewer({ species }) {
         );
 
         const loader = new GLTFLoader();
+
         const gltf = await loader.loadAsync(
           species.media.model,
         );
@@ -83,9 +96,11 @@ function ARViewer({ species }) {
         const model = gltf.scene;
 
         const boundingBox = new THREE.Box3().setFromObject(model);
+
         const modelSize = boundingBox.getSize(
           new THREE.Vector3(),
         );
+
         const modelCenter = boundingBox.getCenter(
           new THREE.Vector3(),
         );
@@ -102,15 +117,23 @@ function ARViewer({ species }) {
           modelSize.z,
         );
 
+        const normalizedScale =
+          species.ar.scale / largestDimension;
+
         const modelRoot = new THREE.Group();
 
         modelRoot.add(model);
-        modelRoot.scale.setScalar(
-          species.ar.scale / largestDimension,
-        );
-
+        modelRoot.scale.setScalar(normalizedScale);
         modelRoot.rotation.set(...species.ar.rotation);
         modelRoot.position.set(...species.ar.position);
+
+        initialTransformRef.current = {
+          position: [...species.ar.position],
+          rotation: [...species.ar.rotation],
+          scale: normalizedScale,
+        };
+
+        modelRootRef.current = modelRoot;
 
         model.traverse((child) => {
           if (child.isMesh) {
@@ -124,12 +147,18 @@ function ARViewer({ species }) {
           setStatus(
             `${species.identity.commonName} detectado`,
           );
+
+          setIsDetected(true);
+          setIsPanelOpen(true);
         };
 
         anchor.onTargetLost = () => {
           setStatus(
             'Imagen perdida. Vuelve a enfocar el objetivo.',
           );
+
+          setIsDetected(false);
+          setIsPanelOpen(false);
         };
 
         setStatus('Solicitando permiso de cámara...');
@@ -186,6 +215,7 @@ function ARViewer({ species }) {
 
     return () => {
       cancelled = true;
+      modelRootRef.current = null;
 
       const mindarThree = mindarRef.current;
 
@@ -196,6 +226,54 @@ function ARViewer({ species }) {
       }
     };
   }, [species]);
+
+  function rotateModel(amount) {
+    if (!modelRootRef.current) return;
+
+    modelRootRef.current.rotation.y += amount;
+  }
+
+  function moveModel(x, y) {
+    if (!modelRootRef.current) return;
+
+    modelRootRef.current.position.x += x;
+    modelRootRef.current.position.y += y;
+  }
+
+  function zoomModel(multiplier) {
+    if (!modelRootRef.current) return;
+
+    const currentScale = modelRootRef.current.scale.x;
+    const initialScale = initialTransformRef.current.scale;
+
+    const minimumScale = initialScale * 0.5;
+    const maximumScale = initialScale * 2.5;
+
+    const nextScale = Math.min(
+      maximumScale,
+      Math.max(minimumScale, currentScale * multiplier),
+    );
+
+    modelRootRef.current.scale.setScalar(nextScale);
+  }
+
+  function resetModel() {
+    if (!modelRootRef.current) return;
+
+    const initialTransform = initialTransformRef.current;
+
+    modelRootRef.current.position.set(
+      ...initialTransform.position,
+    );
+
+    modelRootRef.current.rotation.set(
+      ...initialTransform.rotation,
+    );
+
+    modelRootRef.current.scale.setScalar(
+      initialTransform.scale,
+    );
+  }
 
   return (
     <main className="relative h-screen w-full overflow-hidden text-white">
@@ -228,15 +306,48 @@ function ARViewer({ species }) {
         )}
       </header>
 
-      {!error && (
+      {!error && !isDetected && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="h-64 w-80 rounded-3xl border-2 border-white/80 shadow-lg sm:h-80 sm:w-[30rem]" />
         </div>
       )}
 
+      {isDetected && !isPanelOpen && (
+        <>
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen(true)}
+            className="absolute bottom-36 right-5 z-30 rounded-xl bg-emerald-500 px-5 py-3 font-semibold text-slate-950 shadow-xl transition hover:bg-emerald-400"
+          >
+            Ver información
+          </button>
+
+          <ARControls
+            isVisible
+            onRotateLeft={() => rotateModel(-0.2)}
+            onRotateRight={() => rotateModel(0.2)}
+            onMoveLeft={() => moveModel(-0.05, 0)}
+            onMoveRight={() => moveModel(0.05, 0)}
+            onMoveUp={() => moveModel(0, 0.05)}
+            onMoveDown={() => moveModel(0, -0.05)}
+            onZoomIn={() => zoomModel(1.15)}
+            onZoomOut={() => zoomModel(0.85)}
+            onReset={resetModel}
+          />
+        </>
+      )}
+
+      <SpeciesInfoPanel
+        species={species}
+        isVisible={isPanelOpen}
+        onClose={() => setIsPanelOpen(false)}
+      />
+
       <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-5 text-center">
         <p className="text-sm text-slate-200">
-          Coloca la imagen objetivo dentro del recuadro.
+          {isDetected
+            ? 'Especie reconocida correctamente.'
+            : 'Coloca la imagen objetivo dentro del recuadro.'}
         </p>
       </footer>
     </main>
