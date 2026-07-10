@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "species-id",
+    "commonName": "Nombre común",
+    "scientificName": "Nombre científico",
+    "class": "Mammalia o Aves"
+  },
+  "information": {
+    "characteristics": [
+      "Característica principal de la especie.",
+      "Segunda característica.",
+      "Tercera característica.",
+      "Cuarta característica.",
+      "Quinta característica."
+    ],
+    "distribution": "Descripción de la distribución de la especie, con énfasis en el departamento del Beni.",
+    "curiosities": [
+      "Primera curiosidad.",
+      "Segunda curiosidad.",
+      "Tercera curiosidad."
+    ]
+  },
+  "media": {
+    "model": "/models/SpeciesModel.glb",
+    "targetImage": "/images/species-id-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 0,
+    "scale": 0.75,
+    "position": [
+      0,
+      -0.2,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}
