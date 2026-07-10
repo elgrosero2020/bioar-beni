@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import SpeciesInfoPanel from '../ui/SpeciesInfoPanel.jsx';
 import ARControls from '../ui/ARControls.jsx';
+import FloatingSpeciesLabel from '../ui/FloatingSpeciesLabel.jsx';
 
 const THREE_URL =
   'https://unpkg.com/three@0.160.0/build/three.module.js';
@@ -11,11 +12,6 @@ const GLTF_LOADER_URL =
 const MINDAR_URL =
   'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
 
-/**
- * Elimina los elementos que MindAR agrega fuera del árbol de React.
- * Esto evita que el marco de escaneo, el video o el canvas permanezcan
- * visibles después de volver a la pantalla principal.
- */
 function removeMindARArtifacts(containerElement) {
   const mindARSelectors = [
     '.mindar-ui-overlay',
@@ -331,9 +327,6 @@ function ARViewer({ speciesList }) {
       activeSpeciesIdRef.current = null;
       modelEntriesRef.current.clear();
 
-      setActiveSpecies(null);
-      setIsPanelOpen(false);
-
       cleanupTimersRef.current.forEach((timerId) => {
         window.clearTimeout(timerId);
       });
@@ -372,16 +365,8 @@ function ARViewer({ speciesList }) {
         mindarRef.current = null;
       }
 
-      /*
-       * Limpieza inmediata para que ningún elemento de MindAR
-       * permanezca visible sobre la pantalla principal.
-       */
       removeMindARArtifacts(containerElement);
 
-      /*
-       * MindAR puede terminar algunas operaciones de forma asíncrona.
-       * Estas limpiezas adicionales eliminan cualquier elemento tardío.
-       */
       const firstCleanupTimer = window.setTimeout(() => {
         removeMindARArtifacts(containerElement);
       }, 100);
@@ -436,12 +421,8 @@ function ARViewer({ speciesList }) {
     }
 
     const currentScale = entry.root.scale.x;
-
-    const minimumScale =
-      entry.initialScale * 0.5;
-
-    const maximumScale =
-      entry.initialScale * 2.5;
+    const minimumScale = entry.initialScale * 0.5;
+    const maximumScale = entry.initialScale * 2.5;
 
     const nextScale = Math.min(
       maximumScale,
@@ -483,7 +464,7 @@ function ARViewer({ speciesList }) {
         className="absolute inset-0 z-0 h-full w-full overflow-hidden"
       />
 
-       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5 pr-24 sm:pr-48">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5 pr-24 sm:pr-48">
         <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-400">
           BioAR Beni
         </p>
@@ -519,13 +500,11 @@ function ARViewer({ speciesList }) {
 
       {activeSpecies && !isPanelOpen && (
         <>
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(true)}
-            className="absolute bottom-36 right-5 z-30 rounded-xl bg-emerald-500 px-5 py-3 font-semibold text-slate-950 shadow-xl transition hover:bg-emerald-400"
-          >
-            Ver información
-          </button>
+          <FloatingSpeciesLabel
+            species={activeSpecies}
+            isVisible
+            onOpenDetails={() => setIsPanelOpen(true)}
+          />
 
           <ARControls
             isVisible
