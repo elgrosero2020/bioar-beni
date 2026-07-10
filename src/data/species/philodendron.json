@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "philodendron",
+    "commonName": "Filodendro",
+    "scientificName": "Philodendron spp.",
+    "class": "Magnoliopsida"
+  },
+  "information": {
+    "characteristics": [
+      "Es una planta tropical conocida por sus hojas grandes y ornamentales.",
+      "Puede presentar crecimiento terrestre, trepador o epífito.",
+      "Sus hojas varían considerablemente en tamaño, forma y tonalidad.",
+      "Se desarrolla mejor en ambientes cálidos, húmedos y con luz indirecta.",
+      "Pertenece a la familia Araceae."
+    ],
+    "distribution": "Los filodendros son originarios de las regiones tropicales de América. En Bolivia pueden encontrarse diferentes especies en bosques húmedos y ambientes amazónicos, incluyendo zonas del departamento del Beni.",
+    "curiosities": [
+      "Existen cientos de especies reconocidas dentro del género Philodendron.",
+      "Algunas especies utilizan los árboles como soporte sin alimentarse de ellos.",
+      "Sus hojas ayudan a captar la limitada luz disponible bajo el dosel del bosque."
+    ]
+  },
+  "media": {
+    "model": "/models/Philodendron.glb",
+    "targetImage": "/images/philodendron-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 8,
+    "scale": 0.68,
+    "position": [
+      0,
+      -0.18,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

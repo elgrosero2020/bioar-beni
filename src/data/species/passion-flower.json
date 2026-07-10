@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "passion-flower",
+    "commonName": "Flor de maracuyá",
+    "scientificName": "Passiflora edulis",
+    "class": "Magnoliopsida"
+  },
+  "information": {
+    "characteristics": [
+      "Es una planta trepadora tropical perteneciente a la familia Passifloraceae.",
+      "Su flor presenta una estructura compleja y colores muy llamativos.",
+      "Posee zarcillos que le permiten sujetarse y crecer sobre otras plantas o estructuras.",
+      "Produce el fruto conocido como maracuyá.",
+      "Sus flores atraen insectos y aves que participan en la polinización."
+    ],
+    "distribution": "Es originaria de regiones tropicales y subtropicales de América del Sur. En Bolivia se cultiva en distintas zonas cálidas y húmedas, incluyendo áreas del departamento del Beni.",
+    "curiosities": [
+      "La compleja corona de filamentos es una de las características más distintivas de la flor.",
+      "El fruto se utiliza en jugos, postres y productos alimenticios.",
+      "Algunas especies del género Passiflora son polinizadas por abejas, colibríes y murciélagos."
+    ]
+  },
+  "media": {
+    "model": "/models/PassionFlower.glb",
+    "targetImage": "/images/passion-flower-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 9,
+    "scale": 0.65,
+    "position": [
+      0,
+      -0.12,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

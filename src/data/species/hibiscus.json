@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "hibiscus",
+    "commonName": "Hibisco",
+    "scientificName": "Hibiscus rosa-sinensis",
+    "class": "Magnoliopsida"
+  },
+  "information": {
+    "characteristics": [
+      "Es un arbusto tropical conocido por sus flores grandes y vistosas.",
+      "Sus flores pueden presentar colores rojos, rosados, amarillos, blancos o anaranjados.",
+      "Posee una columna estaminal alargada que sobresale del centro de la flor.",
+      "Sus hojas son verdes, brillantes y generalmente presentan bordes dentados.",
+      "Se desarrolla mejor en climas cálidos y con buena disponibilidad de luz."
+    ],
+    "distribution": "Se cultiva ampliamente en regiones tropicales y subtropicales. En Bolivia es frecuente como planta ornamental en jardines y espacios urbanos de las tierras bajas, incluyendo el departamento del Beni.",
+    "curiosities": [
+      "Sus flores atraen mariposas, abejas y colibríes.",
+      "Es utilizada principalmente como planta ornamental.",
+      "Cada flor suele permanecer abierta durante un periodo relativamente corto, pero la planta puede producir flores continuamente."
+    ]
+  },
+  "media": {
+    "model": "/models/Hibiscus.glb",
+    "targetImage": "/images/hibiscus-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 10,
+    "scale": 0.66,
+    "position": [
+      0,
+      -0.18,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}
