@@ -13,11 +13,11 @@
       "Vive generalmente en grupos.",
       "Es un excelente nadador."
     ],
-    "distribution": "Habita en zonas tropicales y subtropicales de Sudamérica. En Bolivia se encuentra principalmente en tierras bajas, cerca de ríos, lagunas, humedales y sabanas inundables como las del Beni.",
+    "distribution": "Habita en zonas tropicales y subtropicales de Sudamérica. En Bolivia se encuentra principalmente en las tierras bajas del departamento del Beni, cerca de ríos, lagunas, pantanos y sabanas inundables.",
     "curiosities": [
       "Puede permanecer varios minutos bajo el agua.",
-      "Sus ojos, orejas y narinas están ubicados en la parte superior de la cabeza.",
-      "Suele descansar cerca del agua para escapar rápidamente de depredadores."
+      "Sus ojos, orejas y fosas nasales están ubicados en la parte superior de la cabeza.",
+      "Es un animal muy sociable y suele vivir en grupos familiares."
     ]
   },
   "media": {
@@ -28,7 +28,15 @@
     "target": "/targets/species.mind",
     "targetIndex": 0,
     "scale": 0.75,
-    "position": [0, -0.2, 0.05],
-    "rotation": [1.5707963267948966, 0, 0]
+    "position": [
+      0,
+      -0.2,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
   }
 }

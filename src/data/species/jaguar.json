@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "jaguar",
+    "commonName": "Jaguar",
+    "scientificName": "Panthera onca",
+    "class": "Mammalia"
+  },
+  "information": {
+    "characteristics": [
+      "Es el felino más grande de América.",
+      "Tiene un cuerpo robusto, musculoso y una mordida muy potente.",
+      "Su pelaje presenta manchas en forma de rosetas.",
+      "Es un excelente nadador.",
+      "Es un depredador solitario y territorial."
+    ],
+    "distribution": "Habita en bosques tropicales, sabanas, humedales y zonas cercanas a ríos. En Bolivia se encuentra principalmente en las tierras bajas, incluyendo el departamento del Beni.",
+    "curiosities": [
+      "Puede cazar tanto en tierra como en el agua.",
+      "Su mordida puede perforar caparazones de tortugas.",
+      "Es una especie clave para el equilibrio de los ecosistemas donde vive."
+    ]
+  },
+  "media": {
+    "model": "/models/Jaguar.glb",
+    "targetImage": "/images/jaguar-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 1,
+    "scale": 0.75,
+    "position": [
+      0,
+      -0.2,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

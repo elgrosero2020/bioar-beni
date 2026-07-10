@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "blue-throated-macaw",
+    "commonName": "Paraba barba azul",
+    "scientificName": "Ara glaucogularis",
+    "class": "Aves"
+  },
+  "information": {
+    "characteristics": [
+      "Es una especie endémica de Bolivia.",
+      "Presenta plumaje azul intenso en la parte superior y amarillo en el pecho.",
+      "Posee una característica franja azul debajo del pico.",
+      "Forma parejas estables durante gran parte de su vida.",
+      "Se alimenta principalmente de frutos y semillas."
+    ],
+    "distribution": "Habita principalmente en los Llanos de Moxos del departamento del Beni, en palmares, sabanas inundables y bosques de galería.",
+    "curiosities": [
+      "Es una de las aves más amenazadas del mundo.",
+      "Su población silvestre se concentra principalmente en el Beni.",
+      "Es una especie emblemática de la biodiversidad boliviana."
+    ]
+  },
+  "media": {
+    "model": "/models/BlueThroatedMacaw.glb",
+    "targetImage": "/images/blue-throated-macaw-target.jpeg"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 2,
+    "scale": 0.65,
+    "position": [
+      0,
+      -0.18,
+      0.04
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

@@ -1,10 +1,10 @@
 import { speciesRegistry } from '../data/species/index.js';
 
 /**
- * Obtiene una especie por su identificador.
+ * Obtiene una especie mediante su identificador interno.
  *
- * @param {string} id - Identificador único de la especie.
- * @returns {Promise<Object>} Información completa de la especie.
+ * @param {string} id
+ * @returns {Promise<Object>}
  */
 export async function getSpecies(id) {
   if (!id) {
@@ -18,4 +18,13 @@ export async function getSpecies(id) {
   }
 
   return species;
+}
+
+/**
+ * Devuelve todas las especies registradas.
+ *
+ * @returns {Promise<Object[]>}
+ */
+export async function getAllSpecies() {
+  return Object.values(speciesRegistry);
 }

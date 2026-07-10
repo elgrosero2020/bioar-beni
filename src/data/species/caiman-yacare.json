@@ -1,0 +1,42 @@
+{
+  "identity": {
+    "id": "caiman-yacare",
+    "commonName": "Caimán yacaré",
+    "scientificName": "Caiman yacare",
+    "class": "Reptilia"
+  },
+  "information": {
+    "characteristics": [
+      "Es un reptil semiacuático de cuerpo robusto y cola poderosa.",
+      "Posee una piel cubierta de escamas resistentes.",
+      "Sus ojos y fosas nasales están situados en la parte superior de la cabeza.",
+      "Se desplaza con facilidad tanto en el agua como en tierra.",
+      "Es un depredador importante dentro de los ecosistemas acuáticos."
+    ],
+    "distribution": "Habita en ríos, lagunas, pantanos, humedales y sabanas inundables de Sudamérica. En Bolivia se encuentra principalmente en las tierras bajas, incluyendo diferentes ambientes acuáticos del departamento del Beni.",
+    "curiosities": [
+      "Puede permanecer casi completamente sumergido mientras observa su entorno.",
+      "Su cola le proporciona gran parte de la fuerza necesaria para nadar.",
+      "Cumple una función importante en el control de poblaciones de peces y otros animales."
+    ]
+  },
+  "media": {
+    "model": "/models/CaimanYacare.glb",
+    "targetImage": "/images/caiman-yacare-target.png"
+  },
+  "ar": {
+    "target": "/targets/species.mind",
+    "targetIndex": 3,
+    "scale": 0.75,
+    "position": [
+      0,
+      -0.2,
+      0.05
+    ],
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
+  }
+}

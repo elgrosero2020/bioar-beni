@@ -1,1 +1,4 @@
-export { getSpecies } from './speciesEngine';
+export {
+  getSpecies,
+  getAllSpecies,
+} from './speciesEngine.js';

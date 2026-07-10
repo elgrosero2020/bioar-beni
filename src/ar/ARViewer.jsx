@@ -11,23 +11,17 @@ const GLTF_LOADER_URL =
 const MINDAR_URL =
   'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
 
-function ARViewer({ species }) {
+function ARViewer({ speciesList }) {
   const containerRef = useRef(null);
   const mindarRef = useRef(null);
-  const modelRootRef = useRef(null);
-
-  const initialTransformRef = useRef({
-    position: [...species.ar.position],
-    rotation: [...species.ar.rotation],
-    scale: 1,
-  });
+  const modelEntriesRef = useRef(new Map());
+  const activeSpeciesIdRef = useRef(null);
 
   const [status, setStatus] = useState(
     'Preparando realidad aumentada...',
   );
-
   const [error, setError] = useState(null);
-  const [isDetected, setIsDetected] = useState(false);
+  const [activeSpecies, setActiveSpecies] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   useEffect(() => {
@@ -52,22 +46,25 @@ function ARViewer({ species }) {
           MINDAR_URL
         );
 
-        if (cancelled || !containerRef.current) {
+        if (
+          cancelled ||
+          !containerRef.current ||
+          speciesList.length === 0
+        ) {
           return;
         }
 
+        const sharedTargetFile = speciesList[0].ar.target;
+
         const mindarThree = new MindARThree({
           container: containerRef.current,
-          imageTargetSrc: species.ar.target,
+          imageTargetSrc: sharedTargetFile,
         });
 
         mindarRef.current = mindarThree;
 
         const { renderer, scene, camera } = mindarThree;
-
-        const anchor = mindarThree.addAnchor(
-          species.ar.targetIndex,
-        );
+        const loader = new GLTFLoader();
 
         scene.add(new THREE.AmbientLight(0xffffff, 2));
 
@@ -79,87 +76,138 @@ function ARViewer({ species }) {
         directionalLight.position.set(2, 4, 3);
         scene.add(directionalLight);
 
-        setStatus(
-          `Cargando modelo de ${species.identity.commonName}...`,
-        );
+        async function loadSpeciesModel(species, anchor) {
+          const existingEntry = modelEntriesRef.current.get(
+            species.identity.id,
+          );
 
-        const loader = new GLTFLoader();
+          if (existingEntry) {
+            return existingEntry;
+          }
 
-        const gltf = await loader.loadAsync(
-          species.media.model,
-        );
+          setStatus(
+            `Cargando modelo de ${species.identity.commonName}...`,
+          );
 
-        if (cancelled) {
-          return;
+          const gltf = await loader.loadAsync(
+            species.media.model,
+          );
+
+          if (cancelled) {
+            return null;
+          }
+
+          const model = gltf.scene;
+
+          const boundingBox = new THREE.Box3().setFromObject(
+            model,
+          );
+
+          const modelSize = boundingBox.getSize(
+            new THREE.Vector3(),
+          );
+
+          const modelCenter = boundingBox.getCenter(
+            new THREE.Vector3(),
+          );
+
+          model.position.set(
+            -modelCenter.x,
+            -boundingBox.min.y,
+            -modelCenter.z,
+          );
+
+          const largestDimension = Math.max(
+            modelSize.x,
+            modelSize.y,
+            modelSize.z,
+          );
+
+          const normalizedScale =
+            species.ar.scale / largestDimension;
+
+          const modelRoot = new THREE.Group();
+
+          modelRoot.add(model);
+          modelRoot.scale.setScalar(normalizedScale);
+          modelRoot.rotation.set(...species.ar.rotation);
+          modelRoot.position.set(...species.ar.position);
+
+          model.traverse((child) => {
+            if (child.isMesh) {
+              child.frustumCulled = false;
+            }
+          });
+
+          anchor.group.add(modelRoot);
+
+          const modelEntry = {
+            root: modelRoot,
+            initialPosition: [...species.ar.position],
+            initialRotation: [...species.ar.rotation],
+            initialScale: normalizedScale,
+          };
+
+          modelEntriesRef.current.set(
+            species.identity.id,
+            modelEntry,
+          );
+
+          return modelEntry;
         }
 
-        const model = gltf.scene;
+        speciesList.forEach((species) => {
+          const anchor = mindarThree.addAnchor(
+            species.ar.targetIndex,
+          );
 
-        const boundingBox = new THREE.Box3().setFromObject(model);
+          anchor.onTargetFound = async () => {
+            activeSpeciesIdRef.current =
+              species.identity.id;
 
-        const modelSize = boundingBox.getSize(
-          new THREE.Vector3(),
-        );
+            setActiveSpecies(species);
+            setIsPanelOpen(true);
 
-        const modelCenter = boundingBox.getCenter(
-          new THREE.Vector3(),
-        );
+            try {
+              await loadSpeciesModel(species, anchor);
 
-        model.position.set(
-          -modelCenter.x,
-          -boundingBox.min.y,
-          -modelCenter.z,
-        );
+              if (
+                activeSpeciesIdRef.current ===
+                species.identity.id
+              ) {
+                setStatus(
+                  `${species.identity.commonName} detectado`,
+                );
+              }
+            } catch (modelError) {
+              console.error(
+                `Error al cargar ${species.identity.commonName}:`,
+                modelError,
+              );
 
-        const largestDimension = Math.max(
-          modelSize.x,
-          modelSize.y,
-          modelSize.z,
-        );
+              setError(
+                `No se pudo cargar el modelo de ${species.identity.commonName}.`,
+              );
+            }
+          };
 
-        const normalizedScale =
-          species.ar.scale / largestDimension;
+          anchor.onTargetLost = () => {
+            if (
+              activeSpeciesIdRef.current !==
+              species.identity.id
+            ) {
+              return;
+            }
 
-        const modelRoot = new THREE.Group();
+            activeSpeciesIdRef.current = null;
+            setActiveSpecies(null);
+            setIsPanelOpen(false);
 
-        modelRoot.add(model);
-        modelRoot.scale.setScalar(normalizedScale);
-        modelRoot.rotation.set(...species.ar.rotation);
-        modelRoot.position.set(...species.ar.position);
-
-        initialTransformRef.current = {
-          position: [...species.ar.position],
-          rotation: [...species.ar.rotation],
-          scale: normalizedScale,
-        };
-
-        modelRootRef.current = modelRoot;
-
-        model.traverse((child) => {
-          if (child.isMesh) {
-            child.frustumCulled = false;
-          }
+            setStatus(
+              'Imagen perdida. Vuelve a enfocar un objetivo.',
+            );
+          };
         });
-
-        anchor.group.add(modelRoot);
-
-        anchor.onTargetFound = () => {
-          setStatus(
-            `${species.identity.commonName} detectado`,
-          );
-
-          setIsDetected(true);
-          setIsPanelOpen(true);
-        };
-
-        anchor.onTargetLost = () => {
-          setStatus(
-            'Imagen perdida. Vuelve a enfocar el objetivo.',
-          );
-
-          setIsDetected(false);
-          setIsPanelOpen(false);
-        };
 
         setStatus('Solicitando permiso de cámara...');
 
@@ -192,9 +240,7 @@ function ARViewer({ species }) {
 
         renderer.setClearColor(0x000000, 0);
 
-        setStatus(
-          `Busca la imagen de ${species.identity.commonName}`,
-        );
+        setStatus('Busca la imagen de una especie');
 
         renderer.setAnimationLoop(() => {
           renderer.render(scene, camera);
@@ -215,7 +261,8 @@ function ARViewer({ species }) {
 
     return () => {
       cancelled = true;
-      modelRootRef.current = null;
+      activeSpeciesIdRef.current = null;
+      modelEntriesRef.current.clear();
 
       const mindarThree = mindarRef.current;
 
@@ -225,55 +272,66 @@ function ARViewer({ species }) {
         mindarRef.current = null;
       }
     };
-  }, [species]);
+  }, [speciesList]);
+
+  function getActiveModelEntry() {
+    if (!activeSpecies) {
+      return null;
+    }
+
+    return modelEntriesRef.current.get(
+      activeSpecies.identity.id,
+    );
+  }
 
   function rotateModel(amount) {
-    if (!modelRootRef.current) return;
+    const entry = getActiveModelEntry();
 
-    modelRootRef.current.rotation.y += amount;
+    if (!entry) return;
+
+    entry.root.rotation.y += amount;
   }
 
   function moveModel(x, y) {
-    if (!modelRootRef.current) return;
+    const entry = getActiveModelEntry();
 
-    modelRootRef.current.position.x += x;
-    modelRootRef.current.position.y += y;
+    if (!entry) return;
+
+    entry.root.position.x += x;
+    entry.root.position.y += y;
   }
 
   function zoomModel(multiplier) {
-    if (!modelRootRef.current) return;
+    const entry = getActiveModelEntry();
 
-    const currentScale = modelRootRef.current.scale.x;
-    const initialScale = initialTransformRef.current.scale;
+    if (!entry) return;
 
-    const minimumScale = initialScale * 0.5;
-    const maximumScale = initialScale * 2.5;
+    const currentScale = entry.root.scale.x;
+    const minimumScale = entry.initialScale * 0.5;
+    const maximumScale = entry.initialScale * 2.5;
 
     const nextScale = Math.min(
       maximumScale,
-      Math.max(minimumScale, currentScale * multiplier),
+      Math.max(
+        minimumScale,
+        currentScale * multiplier,
+      ),
     );
 
-    modelRootRef.current.scale.setScalar(nextScale);
+    entry.root.scale.setScalar(nextScale);
   }
 
   function resetModel() {
-    if (!modelRootRef.current) return;
+    const entry = getActiveModelEntry();
 
-    const initialTransform = initialTransformRef.current;
+    if (!entry) return;
 
-    modelRootRef.current.position.set(
-      ...initialTransform.position,
-    );
-
-    modelRootRef.current.rotation.set(
-      ...initialTransform.rotation,
-    );
-
-    modelRootRef.current.scale.setScalar(
-      initialTransform.scale,
-    );
+    entry.root.position.set(...entry.initialPosition);
+    entry.root.rotation.set(...entry.initialRotation);
+    entry.root.scale.setScalar(entry.initialScale);
   }
+
+  const isDetected = Boolean(activeSpecies);
 
   return (
     <main className="relative h-screen w-full overflow-hidden text-white">
@@ -288,12 +346,16 @@ function ARViewer({ species }) {
         </p>
 
         <h1 className="mt-2 text-2xl font-bold">
-          Reconocimiento de {species.identity.commonName}
+          {activeSpecies
+            ? activeSpecies.identity.commonName
+            : 'Reconocimiento de especies'}
         </h1>
 
-        <p className="mt-1 text-sm italic text-slate-300">
-          {species.identity.scientificName}
-        </p>
+        {activeSpecies && (
+          <p className="mt-1 text-sm italic text-slate-300">
+            {activeSpecies.identity.scientificName}
+          </p>
+        )}
 
         {error ? (
           <p className="mt-3 max-w-md rounded-lg bg-red-950/90 p-3 text-sm text-red-200">
@@ -312,7 +374,7 @@ function ARViewer({ species }) {
         </div>
       )}
 
-      {isDetected && !isPanelOpen && (
+      {activeSpecies && !isPanelOpen && (
         <>
           <button
             type="button"
@@ -337,17 +399,19 @@ function ARViewer({ species }) {
         </>
       )}
 
-      <SpeciesInfoPanel
-        species={species}
-        isVisible={isPanelOpen}
-        onClose={() => setIsPanelOpen(false)}
-      />
+      {activeSpecies && (
+        <SpeciesInfoPanel
+          species={activeSpecies}
+          isVisible={isPanelOpen}
+          onClose={() => setIsPanelOpen(false)}
+        />
+      )}
 
       <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-5 text-center">
         <p className="text-sm text-slate-200">
           {isDetected
             ? 'Especie reconocida correctamente.'
-            : 'Coloca la imagen objetivo dentro del recuadro.'}
+            : 'Coloca una imagen objetivo dentro del recuadro.'}
         </p>
       </footer>
     </main>

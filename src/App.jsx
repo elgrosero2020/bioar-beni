@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import ARViewer from './ar/ARViewer.jsx';
-import { getSpecies } from './species/index.js';
+import { getAllSpecies } from './species/index.js';
 
 function App() {
-  const [species, setSpecies] = useState(null);
+  const [speciesList, setSpeciesList] = useState([]);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     async function loadSpecies() {
       try {
-        const data = await getSpecies('capybara');
-        setSpecies(data);
+        const species = await getAllSpecies();
+        setSpeciesList(species);
       } catch (loadError) {
         setError(loadError.message);
       }
@@ -27,15 +27,15 @@ function App() {
     );
   }
 
-  if (!species) {
+  if (speciesList.length === 0) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
-        <p>Cargando especie...</p>
+        <p>Cargando especies...</p>
       </main>
     );
   }
 
-  return <ARViewer species={species} />;
+  return <ARViewer speciesList={speciesList} />;
 }
 
 export default App;
