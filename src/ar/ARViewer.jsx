@@ -11,15 +11,61 @@ const GLTF_LOADER_URL =
 const MINDAR_URL =
   'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
 
+/**
+ * Elimina los elementos que MindAR agrega fuera del árbol de React.
+ * Esto evita que el marco de escaneo, el video o el canvas permanezcan
+ * visibles después de volver a la pantalla principal.
+ */
+function removeMindARArtifacts(containerElement) {
+  const mindARSelectors = [
+    '.mindar-ui-overlay',
+    '.mindar-ui-loading',
+    '.mindar-ui-scanning',
+    '.mindar-ui-compatibility',
+  ];
+
+  mindARSelectors.forEach((selector) => {
+    document.querySelectorAll(selector).forEach((element) => {
+      element.remove();
+    });
+  });
+
+  document.querySelectorAll('video').forEach((videoElement) => {
+    const stream = videoElement.srcObject;
+
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        track.stop();
+      });
+
+      videoElement.srcObject = null;
+    }
+
+    videoElement.remove();
+  });
+
+  if (containerElement) {
+    containerElement
+      .querySelectorAll('canvas, video')
+      .forEach((element) => {
+        element.remove();
+      });
+
+    containerElement.replaceChildren();
+  }
+}
+
 function ARViewer({ speciesList }) {
   const containerRef = useRef(null);
   const mindarRef = useRef(null);
   const modelEntriesRef = useRef(new Map());
   const activeSpeciesIdRef = useRef(null);
+  const cleanupTimersRef = useRef([]);
 
   const [status, setStatus] = useState(
     'Preparando realidad aumentada...',
   );
+
   const [error, setError] = useState(null);
   const [activeSpecies, setActiveSpecies] = useState(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
@@ -29,6 +75,7 @@ function ARViewer({ speciesList }) {
 
     async function initializeAR() {
       try {
+        setError(null);
         setStatus('Cargando realidad aumentada...');
 
         const THREE = await import(
@@ -77,9 +124,10 @@ function ARViewer({ speciesList }) {
         scene.add(directionalLight);
 
         async function loadSpeciesModel(species, anchor) {
-          const existingEntry = modelEntriesRef.current.get(
-            species.identity.id,
-          );
+          const speciesId = species.identity.id;
+
+          const existingEntry =
+            modelEntriesRef.current.get(speciesId);
 
           if (existingEntry) {
             return existingEntry;
@@ -123,6 +171,12 @@ function ARViewer({ speciesList }) {
             modelSize.z,
           );
 
+          if (!largestDimension || largestDimension <= 0) {
+            throw new Error(
+              `El modelo de ${species.identity.commonName} no tiene dimensiones válidas.`,
+            );
+          }
+
           const normalizedScale =
             species.ar.scale / largestDimension;
 
@@ -149,7 +203,7 @@ function ARViewer({ speciesList }) {
           };
 
           modelEntriesRef.current.set(
-            species.identity.id,
+            speciesId,
             modelEntry,
           );
 
@@ -162,18 +216,26 @@ function ARViewer({ speciesList }) {
           );
 
           anchor.onTargetFound = async () => {
-            activeSpeciesIdRef.current =
-              species.identity.id;
+            if (cancelled) {
+              return;
+            }
+
+            const speciesId = species.identity.id;
+
+            activeSpeciesIdRef.current = speciesId;
 
             setActiveSpecies(species);
             setIsPanelOpen(true);
+            setStatus(
+              `Preparando ${species.identity.commonName}...`,
+            );
 
             try {
               await loadSpeciesModel(species, anchor);
 
               if (
-                activeSpeciesIdRef.current ===
-                species.identity.id
+                !cancelled &&
+                activeSpeciesIdRef.current === speciesId
               ) {
                 setStatus(
                   `${species.identity.commonName} detectado`,
@@ -185,21 +247,25 @@ function ARViewer({ speciesList }) {
                 modelError,
               );
 
-              setError(
-                `No se pudo cargar el modelo de ${species.identity.commonName}.`,
-              );
+              if (!cancelled) {
+                setError(
+                  `No se pudo cargar el modelo de ${species.identity.commonName}.`,
+                );
+              }
             }
           };
 
           anchor.onTargetLost = () => {
             if (
+              cancelled ||
               activeSpeciesIdRef.current !==
-              species.identity.id
+                species.identity.id
             ) {
               return;
             }
 
             activeSpeciesIdRef.current = null;
+
             setActiveSpecies(null);
             setIsPanelOpen(false);
 
@@ -219,7 +285,7 @@ function ARViewer({ speciesList }) {
         }
 
         const videoElement =
-          containerRef.current.querySelector('video') ||
+          containerRef.current?.querySelector('video') ||
           document.querySelector('video');
 
         if (videoElement) {
@@ -261,16 +327,73 @@ function ARViewer({ speciesList }) {
 
     return () => {
       cancelled = true;
+
       activeSpeciesIdRef.current = null;
       modelEntriesRef.current.clear();
 
+      setActiveSpecies(null);
+      setIsPanelOpen(false);
+
+      cleanupTimersRef.current.forEach((timerId) => {
+        window.clearTimeout(timerId);
+      });
+
+      cleanupTimersRef.current = [];
+
+      const containerElement = containerRef.current;
       const mindarThree = mindarRef.current;
 
       if (mindarThree) {
         mindarThree.renderer?.setAnimationLoop(null);
-        mindarThree.stop();
+
+        try {
+          const stopResult = mindarThree.stop();
+
+          Promise.resolve(stopResult)
+            .catch((stopError) => {
+              console.warn(
+                'No se pudo detener completamente MindAR:',
+                stopError,
+              );
+            })
+            .finally(() => {
+              mindarThree.renderer?.dispose?.();
+              removeMindARArtifacts(containerElement);
+            });
+        } catch (stopError) {
+          console.warn(
+            'No se pudo detener completamente MindAR:',
+            stopError,
+          );
+
+          mindarThree.renderer?.dispose?.();
+        }
+
         mindarRef.current = null;
       }
+
+      /*
+       * Limpieza inmediata para que ningún elemento de MindAR
+       * permanezca visible sobre la pantalla principal.
+       */
+      removeMindARArtifacts(containerElement);
+
+      /*
+       * MindAR puede terminar algunas operaciones de forma asíncrona.
+       * Estas limpiezas adicionales eliminan cualquier elemento tardío.
+       */
+      const firstCleanupTimer = window.setTimeout(() => {
+        removeMindARArtifacts(containerElement);
+      }, 100);
+
+      const secondCleanupTimer = window.setTimeout(() => {
+        removeMindARArtifacts(containerElement);
+      }, 300);
+
+      cleanupTimersRef.current = [
+        firstCleanupTimer,
+        secondCleanupTimer,
+      ];
     };
   }, [speciesList]);
 
@@ -287,7 +410,9 @@ function ARViewer({ speciesList }) {
   function rotateModel(amount) {
     const entry = getActiveModelEntry();
 
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
 
     entry.root.rotation.y += amount;
   }
@@ -295,7 +420,9 @@ function ARViewer({ speciesList }) {
   function moveModel(x, y) {
     const entry = getActiveModelEntry();
 
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
 
     entry.root.position.x += x;
     entry.root.position.y += y;
@@ -304,11 +431,17 @@ function ARViewer({ speciesList }) {
   function zoomModel(multiplier) {
     const entry = getActiveModelEntry();
 
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
 
     const currentScale = entry.root.scale.x;
-    const minimumScale = entry.initialScale * 0.5;
-    const maximumScale = entry.initialScale * 2.5;
+
+    const minimumScale =
+      entry.initialScale * 0.5;
+
+    const maximumScale =
+      entry.initialScale * 2.5;
 
     const nextScale = Math.min(
       maximumScale,
@@ -324,11 +457,21 @@ function ARViewer({ speciesList }) {
   function resetModel() {
     const entry = getActiveModelEntry();
 
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
 
-    entry.root.position.set(...entry.initialPosition);
-    entry.root.rotation.set(...entry.initialRotation);
-    entry.root.scale.setScalar(entry.initialScale);
+    entry.root.position.set(
+      ...entry.initialPosition,
+    );
+
+    entry.root.rotation.set(
+      ...entry.initialRotation,
+    );
+
+    entry.root.scale.setScalar(
+      entry.initialScale,
+    );
   }
 
   const isDetected = Boolean(activeSpecies);
@@ -340,7 +483,7 @@ function ARViewer({ speciesList }) {
         className="absolute inset-0 z-0 h-full w-full overflow-hidden"
       />
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5">
+       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5 pr-24 sm:pr-48">
         <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-400">
           BioAR Beni
         </p>
