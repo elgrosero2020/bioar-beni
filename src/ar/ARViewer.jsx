@@ -1,117 +1,236 @@
 import { useEffect, useRef, useState } from 'react';
 
-function ARViewer() {
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
+const THREE_URL =
+  'https://unpkg.com/three@0.160.0/build/three.module.js';
 
-  const [status, setStatus] = useState('Preparando cámara...');
+const GLTF_LOADER_URL =
+  'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+
+const MINDAR_URL =
+  'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
+
+function ARViewer() {
+  const containerRef = useRef(null);
+  const mindarRef = useRef(null);
+
+  const [status, setStatus] = useState(
+    'Preparando realidad aumentada...',
+  );
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    let isMounted = true;
+    let cancelled = false;
 
-    async function startCamera() {
+    async function initializeAR() {
       try {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error(
-            'Este navegador no permite acceder a la cámara desde esta página.',
-          );
+        setStatus('Cargando realidad aumentada...');
+
+        const THREE = await import(
+          /* @vite-ignore */
+          THREE_URL
+        );
+
+        const { GLTFLoader } = await import(
+          /* @vite-ignore */
+          GLTF_LOADER_URL
+        );
+
+        const { MindARThree } = await import(
+          /* @vite-ignore */
+          MINDAR_URL
+        );
+
+        if (cancelled || !containerRef.current) {
+          return;
         }
+
+        const mindarThree = new MindARThree({
+          container: containerRef.current,
+          imageTargetSrc: '/targets/capybara.mind',
+        });
+
+        mindarRef.current = mindarThree;
+
+        const { renderer, scene, camera } = mindarThree;
+        const anchor = mindarThree.addAnchor(0);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 2));
+
+        const directionalLight = new THREE.DirectionalLight(
+          0xffffff,
+          2.5,
+        );
+
+        directionalLight.position.set(2, 4, 3);
+        scene.add(directionalLight);
+
+        setStatus('Cargando modelo del capibara...');
+
+        const loader = new GLTFLoader();
+        const gltf = await loader.loadAsync(
+          '/models/Capybara.glb',
+        );
+
+        if (cancelled) {
+          return;
+        }
+
+        const model = gltf.scene;
+
+        const boundingBox = new THREE.Box3().setFromObject(model);
+        const modelSize = boundingBox.getSize(
+          new THREE.Vector3(),
+        );
+        const modelCenter = boundingBox.getCenter(
+          new THREE.Vector3(),
+        );
+
+        /*
+         * Centra el modelo y coloca sus patas sobre el origen.
+         */
+        model.position.set(
+          -modelCenter.x,
+          -boundingBox.min.y,
+          -modelCenter.z,
+        );
+
+        const largestDimension = Math.max(
+          modelSize.x,
+          modelSize.y,
+          modelSize.z,
+        );
+
+        const modelRoot = new THREE.Group();
+
+        modelRoot.add(model);
+        modelRoot.scale.setScalar(0.75 / largestDimension);
+
+        /*
+         * Ajusta la orientación para que el capibara
+         * sobresalga correctamente sobre la imagen objetivo.
+         */
+        modelRoot.rotation.set(Math.PI / 2, 0, 0);
+        modelRoot.position.set(0, -0.2, 0.05);
+
+        model.traverse((child) => {
+          if (child.isMesh) {
+            child.frustumCulled = false;
+          }
+        });
+
+        anchor.group.add(modelRoot);
+
+        anchor.onTargetFound = () => {
+          setStatus('Capibara detectado');
+        };
+
+        anchor.onTargetLost = () => {
+          setStatus(
+            'Imagen perdida. Vuelve a enfocar el objetivo.',
+          );
+        };
 
         setStatus('Solicitando permiso de cámara...');
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: {
-              ideal: 'environment',
-            },
-          },
-          audio: false,
+        await mindarThree.start();
+
+        if (cancelled) {
+          await mindarThree.stop();
+          return;
+        }
+
+        const videoElement =
+          containerRef.current.querySelector('video') ||
+          document.querySelector('video');
+
+        if (videoElement) {
+          videoElement.style.position = 'absolute';
+          videoElement.style.inset = '0';
+          videoElement.style.width = '100%';
+          videoElement.style.height = '100%';
+          videoElement.style.objectFit = 'cover';
+          videoElement.style.zIndex = '0';
+          videoElement.style.display = 'block';
+        }
+
+        renderer.domElement.style.position = 'absolute';
+        renderer.domElement.style.inset = '0';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        renderer.domElement.style.zIndex = '1';
+
+        renderer.setClearColor(0x000000, 0);
+
+        setStatus('Busca la imagen del capibara');
+
+        renderer.setAnimationLoop(() => {
+          renderer.render(scene, camera);
         });
+      } catch (arError) {
+        console.error('Error al iniciar BioAR:', arError);
 
-        if (!isMounted) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        streamRef.current = stream;
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-        }
-
-        setStatus('Cámara activa');
-      } catch (cameraError) {
-        console.error('No se pudo iniciar la cámara:', cameraError);
-
-        if (!isMounted) return;
-
-        if (cameraError.name === 'NotAllowedError') {
+        if (!cancelled) {
           setError(
-            'El permiso de cámara fue rechazado. Debes permitirlo desde el navegador.',
+            arError.message ||
+              'No se pudo iniciar el reconocimiento.',
           );
-          return;
         }
-
-        if (cameraError.name === 'NotFoundError') {
-          setError('No se encontró una cámara disponible en este dispositivo.');
-          return;
-        }
-
-        setError(cameraError.message || 'No se pudo iniciar la cámara.');
       }
     }
 
-    startCamera();
+    initializeAR();
 
     return () => {
-      isMounted = false;
+      cancelled = true;
 
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
+      const mindarThree = mindarRef.current;
+
+      if (mindarThree) {
+        mindarThree.renderer?.setAnimationLoop(null);
+        mindarThree.stop();
+        mindarRef.current = null;
       }
     };
   }, []);
 
   return (
-    <main className="relative h-screen w-full overflow-hidden bg-slate-950 text-white">
-      <video
-        ref={videoRef}
-        className="h-full w-full object-cover"
-        autoPlay
-        muted
-        playsInline
+    <main className="relative h-screen w-full overflow-hidden text-white">
+      <div
+        ref={containerRef}
+        className="absolute inset-0 z-0 h-full w-full overflow-hidden"
       />
 
-      <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-black/80 to-transparent p-5">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5">
         <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-400">
           BioAR Beni
         </p>
 
-        <h1 className="mt-2 text-2xl font-bold">Modo cámara</h1>
+        <h1 className="mt-2 text-2xl font-bold">
+          Reconocimiento de capibara
+        </h1>
 
         {error ? (
-          <p className="mt-3 max-w-md rounded-lg bg-red-950/80 p-3 text-sm text-red-200">
+          <p className="mt-3 max-w-md rounded-lg bg-red-950/90 p-3 text-sm text-red-200">
             {error}
           </p>
         ) : (
-          <p className="mt-2 text-sm text-slate-200">{status}</p>
+          <p className="mt-2 text-sm text-slate-200">
+            {status}
+          </p>
         )}
-      </div>
+      </header>
 
       {!error && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-64 w-64 rounded-3xl border-2 border-white/80 shadow-lg sm:h-80 sm:w-80" />
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="h-64 w-80 rounded-3xl border-2 border-white/80 shadow-lg sm:h-80 sm:w-[30rem]" />
         </div>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-5 text-center">
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-5 text-center">
         <p className="text-sm text-slate-200">
-          Mantén la imagen objetivo dentro del recuadro.
+          Coloca la imagen objetivo dentro del recuadro.
         </p>
-      </div>
+      </footer>
     </main>
   );
 }
