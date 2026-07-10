@@ -1,7 +1,7 @@
-import ThreeViewer from './ar/ThreeViewer.jsx';
+import ARViewer from './ar/ARViewer.jsx';
 
 function App() {
-  return <ThreeViewer />;
+  return <ARViewer />;
 }
 
 export default App;
