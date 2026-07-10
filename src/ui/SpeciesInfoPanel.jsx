@@ -1,8 +1,7 @@
-function InformationSection({ title, icon, children }) {
+function InformationSection({ title, children }) {
   return (
     <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-emerald-300">
-        <span aria-hidden="true">{icon}</span>
+      <h3 className="text-sm font-bold uppercase tracking-wider text-emerald-300">
         {title}
       </h3>
 
@@ -55,14 +54,11 @@ function SpeciesInfoPanel({ species, isVisible, onClose }) {
           </div>
 
           <div className="mt-6 space-y-4">
-            <InformationSection title="Clase" icon="📚">
+            <InformationSection title="Clase">
               <p>{species.identity.class}</p>
             </InformationSection>
 
-            <InformationSection
-              title="Características"
-              icon="⭐"
-            >
+            <InformationSection title="Características">
               <ul className="space-y-3">
                 {species.information.characteristics.map(
                   (characteristic) => (
@@ -84,17 +80,11 @@ function SpeciesInfoPanel({ species, isVisible, onClose }) {
               </ul>
             </InformationSection>
 
-            <InformationSection
-              title="Distribución"
-              icon="🌎"
-            >
+            <InformationSection title="Distribución">
               <p>{species.information.distribution}</p>
             </InformationSection>
 
-            <InformationSection
-              title="Curiosidades"
-              icon="💡"
-            >
+            <InformationSection title="Curiosidades">
               <ul className="space-y-3">
                 {species.information.curiosities.map(
                   (curiosity) => (
