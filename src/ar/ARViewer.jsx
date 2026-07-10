@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import SpeciesInfoPanel from '../ui/SpeciesInfoPanel.jsx';
 import ARControls from '../ui/ARControls.jsx';
-import FloatingSpeciesLabel from '../ui/FloatingSpeciesLabel.jsx';
 import ARLoadingOverlay from '../ui/ARLoadingOverlay.jsx';
 
 const THREE_URL =
@@ -47,7 +46,7 @@ function removeMindARArtifacts(containerElement) {
   }
 }
 
-function ARViewer({ speciesList }) {
+function ARViewer({ speciesList, onExit }) {
   const containerRef = useRef(null);
   const mindarRef = useRef(null);
   const modelEntriesRef = useRef(new Map());
@@ -97,6 +96,9 @@ function ARViewer({ speciesList }) {
         const mindarThree = new MindARThree({
           container: containerElement,
           imageTargetSrc: speciesList[0].ar.target,
+          uiLoading: 'no',
+          uiScanning: 'no',
+          uiError: 'no',
         });
 
         mindarRef.current = mindarThree;
@@ -136,16 +138,9 @@ function ARViewer({ speciesList }) {
           }
 
           const model = gltf.scene;
-          const boundingBox =
-            new THREE.Box3().setFromObject(model);
-
-          const modelSize = boundingBox.getSize(
-            new THREE.Vector3(),
-          );
-
-          const modelCenter = boundingBox.getCenter(
-            new THREE.Vector3(),
-          );
+          const boundingBox = new THREE.Box3().setFromObject(model);
+          const modelSize = boundingBox.getSize(new THREE.Vector3());
+          const modelCenter = boundingBox.getCenter(new THREE.Vector3());
 
           model.position.set(
             -modelCenter.x,
@@ -190,11 +185,7 @@ function ARViewer({ speciesList }) {
             initialScale: normalizedScale,
           };
 
-          modelEntriesRef.current.set(
-            speciesId,
-            modelEntry,
-          );
-
+          modelEntriesRef.current.set(speciesId, modelEntry);
           return modelEntry;
         }
 
@@ -212,7 +203,7 @@ function ARViewer({ speciesList }) {
 
             activeSpeciesIdRef.current = speciesId;
             setActiveSpecies(species);
-            setIsPanelOpen(true);
+            setIsPanelOpen(false);
             setStatus(
               `Preparando ${species.identity.commonName}...`,
             );
@@ -245,8 +236,7 @@ function ARViewer({ speciesList }) {
           anchor.onTargetLost = () => {
             if (
               cancelled ||
-              activeSpeciesIdRef.current !==
-                species.identity.id
+              activeSpeciesIdRef.current !== species.identity.id
             ) {
               return;
             }
@@ -254,7 +244,6 @@ function ARViewer({ speciesList }) {
             activeSpeciesIdRef.current = null;
             setActiveSpecies(null);
             setIsPanelOpen(false);
-
             setStatus(
               'Imagen perdida. Vuelve a enfocar un objetivo.',
             );
@@ -262,7 +251,6 @@ function ARViewer({ speciesList }) {
         });
 
         setStatus('Solicitando permiso de cámara...');
-
         await mindarThree.start();
 
         if (cancelled) {
@@ -289,7 +277,6 @@ function ARViewer({ speciesList }) {
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         renderer.domElement.style.zIndex = '1';
-
         renderer.setClearColor(0x000000, 0);
 
         renderer.setAnimationLoop(() => {
@@ -342,7 +329,6 @@ function ARViewer({ speciesList }) {
             'No se pudo detener completamente MindAR:',
             stopError,
           );
-
           mindarThree.renderer?.dispose?.();
         }
 
@@ -373,10 +359,7 @@ function ARViewer({ speciesList }) {
 
   function rotateModel(amount) {
     const entry = getActiveModelEntry();
-
-    if (entry) {
-      entry.root.rotation.y += amount;
-    }
+    if (entry) entry.root.rotation.y += amount;
   }
 
   function moveModel(x, y) {
@@ -425,49 +408,68 @@ function ARViewer({ speciesList }) {
   const isDetected = Boolean(activeSpecies);
 
   return (
-    <main className="relative h-screen w-full overflow-hidden text-white">
+    <main className="relative h-[100dvh] w-full overflow-hidden bg-black text-white">
       <div
         ref={containerRef}
         className="absolute inset-0 z-0 h-full w-full overflow-hidden"
       />
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent p-5 pr-36 sm:pr-48">
-        <p className="text-sm font-semibold uppercase tracking-[0.25em] text-emerald-400">
-          BioAR Beni
-        </p>
+      {!isPanelOpen && (
+        <>
+          <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent px-4 pb-12 pt-[max(1rem,env(safe-area-inset-top))] pr-24 sm:px-5 sm:pr-44">
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400 sm:text-sm">
+              BioAR Beni
+            </p>
 
-        <h1 className="mt-2 text-2xl font-bold">
-          {activeSpecies
-            ? activeSpecies.identity.commonName
-            : 'Reconocimiento de especies'}
-        </h1>
+            <h1 className="mt-1.5 max-w-[72vw] truncate text-xl font-bold sm:mt-2 sm:text-2xl">
+              {activeSpecies
+                ? activeSpecies.identity.commonName
+                : 'Reconocimiento de especies'}
+            </h1>
 
-        {activeSpecies && (
-          <p className="mt-1 text-sm italic text-slate-300">
-            {activeSpecies.identity.scientificName}
-          </p>
-        )}
+            {activeSpecies && (
+              <p className="mt-1 max-w-[70vw] truncate text-sm italic text-slate-200">
+                {activeSpecies.identity.scientificName}
+              </p>
+            )}
 
-        {!error && (
-          <p className="mt-2 text-sm text-slate-200">
-            {status}
-          </p>
-        )}
-      </header>
+            {!error && !activeSpecies && (
+              <p className="mt-1.5 text-xs text-slate-200 sm:text-sm">
+                {status}
+              </p>
+            )}
+          </header>
+
+          <button
+            type="button"
+            onClick={onExit}
+            className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 rounded-xl border border-white/15 bg-slate-950/90 px-4 py-2.5 text-sm font-bold text-white shadow-xl backdrop-blur-md transition hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 sm:right-5 sm:px-5 sm:py-3"
+          >
+            Inicio
+          </button>
+        </>
+      )}
 
       {!error && !isDetected && !isInitializing && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-          <div className="h-64 w-80 rounded-3xl border-2 border-white/80 shadow-lg sm:h-80 sm:w-[30rem]" />
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-5 pb-16 pt-24">
+          <div className="relative aspect-[4/3] w-full max-w-[30rem] rounded-3xl border border-white/80 shadow-2xl">
+            <span className="absolute -left-0.5 -top-0.5 h-9 w-9 rounded-tl-3xl border-l-4 border-t-4 border-emerald-400" />
+            <span className="absolute -right-0.5 -top-0.5 h-9 w-9 rounded-tr-3xl border-r-4 border-t-4 border-emerald-400" />
+            <span className="absolute -bottom-0.5 -left-0.5 h-9 w-9 rounded-bl-3xl border-b-4 border-l-4 border-emerald-400" />
+            <span className="absolute -bottom-0.5 -right-0.5 h-9 w-9 rounded-br-3xl border-b-4 border-r-4 border-emerald-400" />
+          </div>
         </div>
       )}
 
       {activeSpecies && !isPanelOpen && (
         <>
-          <FloatingSpeciesLabel
-            species={activeSpecies}
-            isVisible
-            onOpenDetails={() => setIsPanelOpen(true)}
-          />
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen(true)}
+            className="absolute bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-xl transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300 sm:bottom-24 sm:left-auto sm:right-5 sm:translate-x-0"
+          >
+            Ver información
+          </button>
 
           <ARControls
             isVisible
@@ -489,16 +491,17 @@ function ARViewer({ speciesList }) {
           species={activeSpecies}
           isVisible={isPanelOpen}
           onClose={() => setIsPanelOpen(false)}
+          onExit={onExit}
         />
       )}
 
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-5 text-center">
-        <p className="text-sm text-slate-200">
-          {isDetected
-            ? 'Especie reconocida correctamente.'
-            : 'Coloca una imagen objetivo dentro del recuadro.'}
-        </p>
-      </footer>
+      {!isPanelOpen && !activeSpecies && !isInitializing && (
+        <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12 text-center">
+          <p className="text-sm text-slate-200">
+            Coloca una imagen objetivo dentro del recuadro.
+          </p>
+        </footer>
+      )}
 
       <ARLoadingOverlay
         isVisible={isInitializing}
