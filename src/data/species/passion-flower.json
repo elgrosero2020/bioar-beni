@@ -22,7 +22,13 @@
   },
   "media": {
     "model": "/models/PassionFlower.glb",
-    "targetImage": "/images/passion-flower-target.jpeg"
+    "targetImage": "/images/passion-flower-target.jpeg",
+    "modelCredit": {
+      "author": "emm",
+      "sourceUrl": "https://sketchfab.com/3d-models/passion-flower-9ff1e6ca093947d9a604688880781d6b",
+      "originalTitle": "Passion flower",
+      "license": "CC BY 4.0"
+    }
   },
   "ar": {
     "target": "/targets/species.mind",

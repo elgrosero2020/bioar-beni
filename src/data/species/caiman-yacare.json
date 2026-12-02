@@ -22,7 +22,14 @@
   },
   "media": {
     "model": "/models/CaimanYacare.glb",
-    "targetImage": "/images/caiman-yacare-target.png"
+    "targetImage": "/images/caiman-yacare-target.png",
+    "modelCredit": {
+      "author": "WildMesh 3D",
+      "sourceUrl": "https://sketchfab.com/3d-models/alligator-realistic-3d-model-demo-free-7d25e7522898418188d3783c53fbe72a",
+      "originalTitle": "ALLIGATOR - Realistic 3D Model (DEMO FREE)",
+      "license": "CC BY 4.0"
+    },
+    "modelNotice": "Modelo ilustrativo: la obra original se identifica como caimán americano (alligator), no como Caiman yacare. No debe emplearse como referencia anatómica exacta."
   },
   "ar": {
     "target": "/targets/species.mind",

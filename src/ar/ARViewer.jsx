@@ -1,516 +1,91 @@
 import { useEffect, useRef, useState } from 'react';
 import SpeciesInfoPanel from '../ui/SpeciesInfoPanel.jsx';
 import ARControls from '../ui/ARControls.jsx';
-import ARLoadingOverlay from '../ui/ARLoadingOverlay.jsx';
+import { loadThree, loadAddon, loadMindAR, disposeModel } from './engine.js';
+import { bindGestures } from './gestures.js';
 
-const THREE_URL =
-  'https://unpkg.com/three@0.160.0/build/three.module.js';
+const button='rounded-xl border border-white/20 bg-slate-950/85 px-3 py-2 text-sm font-bold text-white';
+const mobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)|| (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const physical = cameras => cameras.find(c=>c.label&&!/virtual|obs|infinix|phone link|droidcam/i.test(c.label));
+function describe(e){return e?.message||'No se pudo iniciar la cámara. Comprueba permisos y selecciona otro dispositivo.';}
 
-const GLTF_LOADER_URL =
-  'https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-
-const MINDAR_URL =
-  'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js';
-
-function removeMindARArtifacts(containerElement) {
-  const selectors = [
-    '.mindar-ui-overlay',
-    '.mindar-ui-loading',
-    '.mindar-ui-scanning',
-    '.mindar-ui-compatibility',
-  ];
-
-  selectors.forEach((selector) => {
-    document.querySelectorAll(selector).forEach((element) => {
-      element.remove();
-    });
-  });
-
-  document.querySelectorAll('video').forEach((videoElement) => {
-    const stream = videoElement.srcObject;
-
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      videoElement.srcObject = null;
-    }
-
-    videoElement.remove();
-  });
-
-  if (containerElement) {
-    containerElement
-      .querySelectorAll('canvas, video')
-      .forEach((element) => element.remove());
-
-    containerElement.replaceChildren();
-  }
+export default function ARViewer({speciesList,onExit}){
+  const [cameras,setCameras]=useState([]),[chosen,setChosen]=useState(''),[session,setSession]=useState(0),[started,setStarted]=useState(false),[setupError,setSetupError]=useState('');
+  const [actual,setActual]=useState(''),[preparing,setPreparing]=useState(false);
+  async function refresh(){const list=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput');setCameras(list);return list;}
+  useEffect(()=>{if(navigator.mediaDevices?.enumerateDevices)refresh().catch(()=>{});},[]);
+  async function prepare(){let stream;setPreparing(true);try{setSetupError('');if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('La cámara requiere HTTPS o localhost.');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:mobile()?'environment':'user'}},audio:false});const list=await refresh();const track=stream.getVideoTracks()[0];const defaultId=mobile()?track.getSettings().deviceId:physical(list)?.deviceId||track.getSettings().deviceId;setChosen(defaultId||'');}catch(e){setSetupError(describe(e));}finally{stream?.getTracks().forEach(t=>t.stop());setPreparing(false);}}
+  return <main className="relative h-[100dvh] overflow-hidden bg-black text-white">
+    {started?<ARSession key={session} speciesList={speciesList} deviceId={chosen} onActual={setActual} onExit={onExit} onCamera={()=>{setStarted(false);setActual('');refresh().catch(()=>{});}}/>:<section className="mx-auto flex h-full max-w-lg flex-col justify-center gap-4 overflow-auto p-5"><p className="text-sm font-bold tracking-widest text-emerald-400">BIOAR BENI 2.0</p><h1 className="text-2xl font-bold">Seleccionar cámara</h1><p className="text-sm text-slate-300">En móviles recomendamos la cámara trasera; en computadoras, la cámara integrada.</p><button className={button} disabled={preparing} onClick={prepare}>{preparing?'Detectando…':'Autorizar y detectar cámaras'}</button><select className="rounded-xl bg-slate-900 p-3" value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">Automática ({mobile()?'trasera preferida':'predeterminada'})</option>{cameras.filter(c=>c.deviceId).map((c,i)=><option key={c.deviceId} value={c.deviceId}>{c.label||`Cámara ${i+1}`}</option>)}</select>{setupError&&<p className="text-red-300">{setupError}</p>}<button className="rounded-xl bg-emerald-500 p-3 font-bold text-slate-950" disabled={preparing} onClick={()=>{setSession(s=>s+1);setStarted(true);}}>Iniciar reconocimiento</button><button className={button} onClick={onExit}>Volver al inicio</button></section>}
+    {started&&actual&&<p className="pointer-events-none absolute left-3 top-28 z-20 max-w-[70%] truncate rounded bg-black/60 px-2 text-[10px] text-slate-300">{actual}</p>}
+  </main>;
 }
 
-function ARViewer({ speciesList, onExit }) {
-  const containerRef = useRef(null);
-  const mindarRef = useRef(null);
-  const modelEntriesRef = useRef(new Map());
-  const activeSpeciesIdRef = useRef(null);
-
-  const [status, setStatus] = useState(
-    'Preparando realidad aumentada...',
-  );
-  const [error, setError] = useState(null);
-  const [activeSpecies, setActiveSpecies] = useState(null);
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
-  const [isInitializing, setIsInitializing] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    const containerElement = containerRef.current;
-
-    async function initializeAR() {
-      try {
-        setIsInitializing(true);
-        setError(null);
-        setStatus('Cargando realidad aumentada...');
-
-        const THREE = await import(
-          /* @vite-ignore */
-          THREE_URL
-        );
-
-        const { GLTFLoader } = await import(
-          /* @vite-ignore */
-          GLTF_LOADER_URL
-        );
-
-        const { MindARThree } = await import(
-          /* @vite-ignore */
-          MINDAR_URL
-        );
-
-        if (
-          cancelled ||
-          !containerElement ||
-          speciesList.length === 0
-        ) {
-          return;
-        }
-
-        const mindarThree = new MindARThree({
-          container: containerElement,
-          imageTargetSrc: speciesList[0].ar.target,
-          uiLoading: 'no',
-          uiScanning: 'no',
-          uiError: 'no',
-        });
-
-        mindarRef.current = mindarThree;
-
-        const { renderer, scene, camera } = mindarThree;
-        const loader = new GLTFLoader();
-
-        scene.add(new THREE.AmbientLight(0xffffff, 2));
-
-        const directionalLight = new THREE.DirectionalLight(
-          0xffffff,
-          2.5,
-        );
-
-        directionalLight.position.set(2, 4, 3);
-        scene.add(directionalLight);
-
-        async function loadSpeciesModel(species, anchor) {
-          const speciesId = species.identity.id;
-          const existingEntry =
-            modelEntriesRef.current.get(speciesId);
-
-          if (existingEntry) {
-            return existingEntry;
-          }
-
-          setStatus(
-            `Cargando modelo de ${species.identity.commonName}...`,
-          );
-
-          const gltf = await loader.loadAsync(
-            species.media.model,
-          );
-
-          if (cancelled) {
-            return null;
-          }
-
-          const model = gltf.scene;
-          const boundingBox = new THREE.Box3().setFromObject(model);
-          const modelSize = boundingBox.getSize(new THREE.Vector3());
-          const modelCenter = boundingBox.getCenter(new THREE.Vector3());
-
-          model.position.set(
-            -modelCenter.x,
-            -boundingBox.min.y,
-            -modelCenter.z,
-          );
-
-          const largestDimension = Math.max(
-            modelSize.x,
-            modelSize.y,
-            modelSize.z,
-          );
-
-          if (!largestDimension || largestDimension <= 0) {
-            throw new Error(
-              `El modelo de ${species.identity.commonName} no tiene dimensiones válidas.`,
-            );
-          }
-
-          const normalizedScale =
-            species.ar.scale / largestDimension;
-
-          const modelRoot = new THREE.Group();
-
-          modelRoot.add(model);
-          modelRoot.scale.setScalar(normalizedScale);
-          modelRoot.rotation.set(...species.ar.rotation);
-          modelRoot.position.set(...species.ar.position);
-
-          model.traverse((child) => {
-            if (child.isMesh) {
-              child.frustumCulled = false;
-            }
-          });
-
-          anchor.group.add(modelRoot);
-
-          const modelEntry = {
-            root: modelRoot,
-            initialPosition: [...species.ar.position],
-            initialRotation: [...species.ar.rotation],
-            initialScale: normalizedScale,
-          };
-
-          modelEntriesRef.current.set(speciesId, modelEntry);
-          return modelEntry;
-        }
-
-        speciesList.forEach((species) => {
-          const anchor = mindarThree.addAnchor(
-            species.ar.targetIndex,
-          );
-
-          anchor.onTargetFound = async () => {
-            if (cancelled) {
-              return;
-            }
-
-            const speciesId = species.identity.id;
-
-            activeSpeciesIdRef.current = speciesId;
-            setActiveSpecies(species);
-            setIsPanelOpen(false);
-            setStatus(
-              `Preparando ${species.identity.commonName}...`,
-            );
-
-            try {
-              await loadSpeciesModel(species, anchor);
-
-              if (
-                !cancelled &&
-                activeSpeciesIdRef.current === speciesId
-              ) {
-                setStatus(
-                  `${species.identity.commonName} detectado`,
-                );
-              }
-            } catch (modelError) {
-              console.error(
-                `Error al cargar ${species.identity.commonName}:`,
-                modelError,
-              );
-
-              if (!cancelled) {
-                setError(
-                  `No se pudo cargar el modelo de ${species.identity.commonName}.`,
-                );
-              }
-            }
-          };
-
-          anchor.onTargetLost = () => {
-            if (
-              cancelled ||
-              activeSpeciesIdRef.current !== species.identity.id
-            ) {
-              return;
-            }
-
-            activeSpeciesIdRef.current = null;
-            setActiveSpecies(null);
-            setIsPanelOpen(false);
-            setStatus(
-              'Imagen perdida. Vuelve a enfocar un objetivo.',
-            );
-          };
-        });
-
-        setStatus('Solicitando permiso de cámara...');
-        await mindarThree.start();
-
-        if (cancelled) {
-          await mindarThree.stop();
-          return;
-        }
-
-        const videoElement =
-          containerElement.querySelector('video') ||
-          document.querySelector('video');
-
-        if (videoElement) {
-          videoElement.style.position = 'absolute';
-          videoElement.style.inset = '0';
-          videoElement.style.width = '100%';
-          videoElement.style.height = '100%';
-          videoElement.style.objectFit = 'cover';
-          videoElement.style.zIndex = '0';
-          videoElement.style.display = 'block';
-        }
-
-        renderer.domElement.style.position = 'absolute';
-        renderer.domElement.style.inset = '0';
-        renderer.domElement.style.width = '100%';
-        renderer.domElement.style.height = '100%';
-        renderer.domElement.style.zIndex = '1';
-        renderer.setClearColor(0x000000, 0);
-
-        renderer.setAnimationLoop(() => {
-          renderer.render(scene, camera);
-        });
-
-        setStatus('Busca la imagen de una especie');
-        setIsInitializing(false);
-      } catch (arError) {
-        console.error('Error al iniciar BioAR:', arError);
-
-        if (!cancelled) {
-          setIsInitializing(false);
-          setError(
-            arError.message ||
-              'No se pudo iniciar el reconocimiento.',
-          );
-        }
+function ARSession({speciesList,deviceId,onActual,onExit,onCamera}){
+  const host=useRef(null), entries=useRef(new Map()), active=useRef(null), locked=useRef(false), engine=useRef(null), metrics=useRef(new Map());
+  const [species,setSpecies]=useState(null),[status,setStatus]=useState('Cargando realidad aumentada…'),[error,setError]=useState(''),[panel,setPanel]=useState(false),[ready,setReady]=useState(false),[fixed,setFixed]=useState(false),[clips,setClips]=useState([]),[playing,setPlaying]=useState(false),[report,setReport]=useState(false);
+  const current=()=>entries.current.get(active.current)?.entry;
+  function rotate(v){const m=current();if(m)m.root.rotation.y+=v;}
+  function twist(v){const m=current();if(m)m.root.rotation.z+=v;}
+  function move(x,y){const m=current();if(m){m.root.position.x=Math.max(-2,Math.min(2,m.root.position.x+x));m.root.position.y=Math.max(-2,Math.min(2,m.root.position.y+y));}}
+  function zoom(v){const m=current();if(m)m.root.scale.setScalar(Math.max(m.initialScale*.4,Math.min(m.initialScale*3,m.root.scale.x*v)));}
+  function reset(){const m=current();if(m){m.root.position.copy(m.initialPosition);m.root.rotation.copy(m.initialRotation);m.root.scale.setScalar(m.initialScale);}}
+  function setClip(i){const m=current();if(!m?.animations[i])return;m.mixer.stopAllAction();m.action=m.mixer.clipAction(m.animations[i]);m.action.reset().play();setPlaying(true);}
+  function pause(){const m=current();if(m?.action){m.action.paused=!m.action.paused;setPlaying(!m.action.paused);}}
+  function unlock(){locked.current=false;setFixed(false);const m=current();if(!m?.anchor.visible){if(m)m.display.visible=false;active.current=null;setSpecies(null);setClips([]);setPlaying(false);setPanel(false);setStatus('Vuelve a enfocar una imagen objetivo.');}}
+  function toggleFixed(){const m=current();if(locked.current){unlock();return;}if(!m?.display.visible)return;locked.current=true;setFixed(true);}
+  function exportReport(){const rows=speciesList.map(s=>({especie:s.identity.commonName,...(metrics.current.get(s.identity.id)||{detecciones:0,perdidas:0,frames:0,deltaSum:0})}));const csv=['especie,detecciones,perdidas,muestras,delta_relativo_promedio',...rows.map(r=>`"${r.especie}",${r.detecciones},${r.perdidas},${r.frames},${r.frames?(r.deltaSum/r.frames).toFixed(6):''}`)].join('\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='bioar-diagnostico.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  useEffect(()=>{
+    let dead=false, ar, cleanupGesture, renderer, scene, camera, startupTimer, previousTime=0;
+    const el=host.current;const cache=entries.current;const stats=metrics.current;
+    const metric=id=>{if(!stats.has(id))stats.set(id,{detecciones:0,perdidas:0,frames:0,deltaSum:0});return stats.get(id);};
+    function stop(){if(!ar)return;ar._bioClosed=true;clearTimeout(startupTimer);window.removeEventListener('resize',ar.resize);ar.renderer?.setAnimationLoop(null);ar.video?.srcObject?.getTracks().forEach(t=>t.stop());try{ar.controller?.dispose();}catch{}ar.renderer?.dispose();ar.renderer?.domElement.remove();ar.cssRenderer?.domElement.remove();ar.video?.remove();}
+    async function init(){
+      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('La cámara requiere HTTPS o localhost.');
+      const [T,{GLTFLoader},{MindARThree}]=await Promise.all([loadThree(),loadAddon('loaders/GLTFLoader.js'),loadMindAR()]);if(dead)return;
+      // Stable resize callback so the upstream anonymous binding can be removed on exit.
+      class ManagedAR extends MindARThree{
+        get resize(){if(!this._bioResize){const cb=()=>{if(!this._bioClosed&&this.controller&&this.video?.videoWidth)super.resize();};cb.bind=()=>cb;this._bioResize=cb;}return this._bioResize;}
+        async _startVideo(){const v=document.createElement('video');this.video=v;v.autoplay=true;v.muted=true;v.playsInline=true;v.style.position='absolute';v.style.zIndex='-2';this.container.appendChild(v);const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:deviceId?{deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}}:{facingMode:{ideal:mobile()?'environment':'user'},width:{ideal:1280},height:{ideal:720}}});if(dead||this._bioClosed){stream.getTracks().forEach(t=>t.stop());throw Error('Sesión cancelada');}v.srcObject=stream;await v.play();if(!v.videoWidth)await new Promise((resolve,reject)=>{v.addEventListener('loadedmetadata',resolve,{once:true});setTimeout(()=>reject(Error('La cámara no entregó vídeo.')),8000);});v.width=v.videoWidth;v.height=v.videoHeight;onActual(stream.getVideoTracks()[0]?.label||'Cámara activa');}
       }
-    }
-
-    initializeAR();
-
-    return () => {
-      cancelled = true;
-      activeSpeciesIdRef.current = null;
-      modelEntriesRef.current.clear();
-
-      const mindarThree = mindarRef.current;
-
-      if (mindarThree) {
-        mindarThree.renderer?.setAnimationLoop(null);
-
-        try {
-          const stopResult = mindarThree.stop();
-
-          Promise.resolve(stopResult)
-            .catch((stopError) => {
-              console.warn(
-                'No se pudo detener completamente MindAR:',
-                stopError,
-              );
-            })
-            .finally(() => {
-              mindarThree.renderer?.dispose?.();
-              removeMindARArtifacts(containerElement);
-            });
-        } catch (stopError) {
-          console.warn(
-            'No se pudo detener completamente MindAR:',
-            stopError,
-          );
-          mindarThree.renderer?.dispose?.();
-        }
-
-        mindarRef.current = null;
+      ar=new ManagedAR({container:el,imageTargetSrc:speciesList[0].ar.target,maxTrack:1,uiLoading:'no',uiScanning:'no',uiError:'no',filterMinCF:.0008,filterBeta:350,warmupTolerance:7,missTolerance:8,environmentDeviceId:deviceId||null,userDeviceId:deviceId||null});engine.current=ar;({renderer,scene,camera}=ar);renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.setClearColor(0,0);scene.add(new T.AmbientLight(0xffffff,2));const light=new T.DirectionalLight(0xffffff,2.5);light.position.set(2,4,3);scene.add(light);
+      const loader=new GLTFLoader();const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();
+      async function load(spec,anchor){const id=spec.identity.id;let record=cache.get(id);if(record)return record.promise;record={entry:null};cache.set(id,record);
+        record.promise=(async()=>{const gltf=await loader.loadAsync(spec.media.model);if(dead){disposeModel(gltf.scene);return null;}const model=gltf.scene;const box=new T.Box3().setFromObject(model);const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());const max=Math.max(size.x,size.y,size.z);if(!Number.isFinite(max)||max<=0){disposeModel(model);throw Error('Dimensiones inválidas');}
+          const offset=new T.Group();offset.position.set(-center.x,-box.min.y,-center.z);offset.add(model);const root=new T.Group();root.add(offset);root.scale.setScalar(spec.ar.scale/max);root.rotation.set(...spec.ar.rotation);root.position.set(...spec.ar.position);const display=new T.Group();display.visible=false;display.add(root);scene.add(display);const entry={anchor,display,root,model,initialPosition:root.position.clone(),initialRotation:root.rotation.clone(),initialScale:root.scale.x,mixer:new T.AnimationMixer(model),animations:gltf.animations,action:null,initialized:false,lastRaw:null};record.entry=entry;
+          // Keep at most three loaded species; never evict the active or pending model.
+          for(const [key,old] of cache){if(cache.size<=3)break;if(key===id||key===active.current||!old.entry)continue;old.entry.mixer.stopAllAction();old.entry.display.removeFromParent();disposeModel(old.entry.model);cache.delete(key);}
+          return entry;
+        })().catch(e=>{cache.delete(id);throw e;});return record.promise;}
+      function activate(spec,entry){active.current=spec.identity.id;setSpecies(spec);setPanel(false);setClips(entry?.animations.map((c,i)=>c.name||`Animación ${i+1}`)||[]);setPlaying(Boolean(entry?.action&&!entry.action.paused));}
+      for(const spec of speciesList){const id=spec.identity.id,anchor=ar.addAnchor(spec.ar.targetIndex);anchor.onTargetFound=async()=>{if(dead)return;metric(id).detecciones++;if(locked.current)return;const previous=current();if(previous&&active.current!==id){previous.display.visible=false;previous.initialized=false;}activate(spec,null);setStatus(`Cargando ${spec.identity.commonName}…`);try{const entry=await load(spec,anchor);if(!dead&&entry&&active.current===id){setClips(entry.animations.map((c,i)=>c.name||`Animación ${i+1}`));setPlaying(Boolean(entry.action&&!entry.action.paused));setStatus(`${spec.identity.commonName} detectado`);}}catch(e){if(!dead&&active.current===id)setStatus(`No se pudo cargar ${spec.identity.commonName}. Reenfoca para reintentar.`);}};
+        anchor.onTargetLost=()=>{if(dead)return;metric(id).perdidas++;const m=cache.get(id)?.entry;if(m)m.lastRaw=null;if(active.current!==id||locked.current)return;if(m){m.display.visible=false;m.initialized=false;}active.current=null;setSpecies(null);setPanel(false);setClips([]);setPlaying(false);setStatus('Imagen perdida. Vuelve a enfocar.');};
+        anchor.onTargetUpdate=()=>{if(dead||!anchor.visible)return;const m=cache.get(id)?.entry;if(!m)return;anchor.group.matrix.decompose(p,q,s);if(m.lastRaw){const row=metric(id);row.frames++;row.deltaSum+=p.distanceTo(m.lastRaw)/Math.max(.0001,Math.abs(s.x));}if(!m.lastRaw)m.lastRaw=p.clone();else m.lastRaw.copy(p);};
       }
-
-      removeMindARArtifacts(containerElement);
-
-      window.setTimeout(() => {
-        removeMindARArtifacts(containerElement);
-      }, 150);
-
-      window.setTimeout(() => {
-        removeMindARArtifacts(containerElement);
-      }, 400);
-    };
-  }, [speciesList]);
-
-  function getActiveModelEntry() {
-    if (!activeSpecies) {
-      return null;
+      setStatus('Solicitando cámara y preparando objetivos…');await Promise.race([ar.start().then(()=>{if(dead||ar._bioClosed)stop();}),new Promise((_,reject)=>{startupTimer=setTimeout(()=>reject(Error('El reconocimiento no inició en 45 segundos. Comprueba Internet, permisos y cámara.')),45000);})]);clearTimeout(startupTimer);if(dead||ar._bioClosed){stop();return;}
+      ar.video.style.zIndex='0';ar.video.style.display='block';renderer.domElement.style.zIndex='1';ar.cssRenderer.domElement.style.pointerEvents='none';ar.cssRenderer.domElement.style.zIndex='2';ar.resize();
+      cleanupGesture=bindGestures(el,{rotate,twist,move,zoom,reset});
+      renderer.setAnimationLoop(time=>{const dt=previousTime?Math.min(.05,(time-previousTime)/1000):.016;previousTime=time;const m=current();if(m){if(!locked.current&&m.anchor.visible){m.anchor.group.matrix.decompose(p,q,s);if(!m.initialized){m.display.position.copy(p);m.display.quaternion.copy(q);m.display.scale.copy(s);m.initialized=true;}else{if(active.current==='caiman-yacare'){
+          // Stronger pose smoothing for this target only; independent of model gestures and clips.
+          const referenceScale=Math.max(.0001,Math.abs(m.display.scale.x));
+          const positionAlpha=1-Math.exp(-dt*4);
+          const rotationAlpha=1-Math.exp(-dt*2.5);
+          const scaleAlpha=1-Math.exp(-dt*3);
+          // Suppress small changes around the current displayed pose.
+          if(m.display.position.distanceTo(p)>referenceScale*.008)m.display.position.lerp(p,positionAlpha);
+          if(m.display.quaternion.angleTo(q)>.015)m.display.quaternion.slerp(q,rotationAlpha);
+          if(m.display.scale.distanceTo(s)>referenceScale*.012)m.display.scale.lerp(s,scaleAlpha);
+        }else{const alpha=1-Math.exp(-dt*12);m.display.position.lerp(p,alpha);m.display.quaternion.slerp(q,alpha);m.display.scale.lerp(s,alpha);}}m.display.visible=true;}if(m.display.visible)m.mixer.update(dt);}renderer.render(scene,camera);});setReady(true);setStatus('Busca la imagen de una especie');
     }
-
-    return modelEntriesRef.current.get(
-      activeSpecies.identity.id,
-    );
-  }
-
-  function rotateModel(amount) {
-    const entry = getActiveModelEntry();
-    if (entry) entry.root.rotation.y += amount;
-  }
-
-  function moveModel(x, y) {
-    const entry = getActiveModelEntry();
-
-    if (entry) {
-      entry.root.position.x += x;
-      entry.root.position.y += y;
-    }
-  }
-
-  function zoomModel(multiplier) {
-    const entry = getActiveModelEntry();
-
-    if (!entry) {
-      return;
-    }
-
-    const currentScale = entry.root.scale.x;
-    const minimumScale = entry.initialScale * 0.5;
-    const maximumScale = entry.initialScale * 2.5;
-
-    const nextScale = Math.min(
-      maximumScale,
-      Math.max(
-        minimumScale,
-        currentScale * multiplier,
-      ),
-    );
-
-    entry.root.scale.setScalar(nextScale);
-  }
-
-  function resetModel() {
-    const entry = getActiveModelEntry();
-
-    if (!entry) {
-      return;
-    }
-
-    entry.root.position.set(...entry.initialPosition);
-    entry.root.rotation.set(...entry.initialRotation);
-    entry.root.scale.setScalar(entry.initialScale);
-  }
-
-  const isDetected = Boolean(activeSpecies);
-
-  return (
-    <main className="relative h-[100dvh] w-full overflow-hidden bg-black text-white">
-      <div
-        ref={containerRef}
-        className="absolute inset-0 z-0 h-full w-full overflow-hidden"
-      />
-
-      {!isPanelOpen && (
-        <>
-          <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/85 via-black/45 to-transparent px-4 pb-12 pt-[max(1rem,env(safe-area-inset-top))] pr-24 sm:px-5 sm:pr-44">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400 sm:text-sm">
-              BioAR Beni
-            </p>
-
-            <h1 className="mt-1.5 max-w-[72vw] truncate text-xl font-bold sm:mt-2 sm:text-2xl">
-              {activeSpecies
-                ? activeSpecies.identity.commonName
-                : 'Reconocimiento de especies'}
-            </h1>
-
-            {activeSpecies && (
-              <p className="mt-1 max-w-[70vw] truncate text-sm italic text-slate-200">
-                {activeSpecies.identity.scientificName}
-              </p>
-            )}
-
-            {!error && !activeSpecies && (
-              <p className="mt-1.5 text-xs text-slate-200 sm:text-sm">
-                {status}
-              </p>
-            )}
-          </header>
-
-          <button
-            type="button"
-            onClick={onExit}
-            className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 rounded-xl border border-white/15 bg-slate-950/90 px-4 py-2.5 text-sm font-bold text-white shadow-xl backdrop-blur-md transition hover:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 sm:right-5 sm:px-5 sm:py-3"
-          >
-            Inicio
-          </button>
-        </>
-      )}
-
-      {!error && !isDetected && !isInitializing && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-5 pb-16 pt-24">
-          <div className="relative aspect-[4/3] w-full max-w-[30rem] rounded-3xl border border-white/80 shadow-2xl">
-            <span className="absolute -left-0.5 -top-0.5 h-9 w-9 rounded-tl-3xl border-l-4 border-t-4 border-emerald-400" />
-            <span className="absolute -right-0.5 -top-0.5 h-9 w-9 rounded-tr-3xl border-r-4 border-t-4 border-emerald-400" />
-            <span className="absolute -bottom-0.5 -left-0.5 h-9 w-9 rounded-bl-3xl border-b-4 border-l-4 border-emerald-400" />
-            <span className="absolute -bottom-0.5 -right-0.5 h-9 w-9 rounded-br-3xl border-b-4 border-r-4 border-emerald-400" />
-          </div>
-        </div>
-      )}
-
-      {activeSpecies && !isPanelOpen && (
-        <>
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen(true)}
-            className="absolute bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-xl transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300 sm:bottom-24 sm:left-auto sm:right-5 sm:translate-x-0"
-          >
-            Ver información
-          </button>
-
-          <ARControls
-            isVisible
-            onRotateLeft={() => rotateModel(-0.2)}
-            onRotateRight={() => rotateModel(0.2)}
-            onMoveLeft={() => moveModel(-0.05, 0)}
-            onMoveRight={() => moveModel(0.05, 0)}
-            onMoveUp={() => moveModel(0, 0.05)}
-            onMoveDown={() => moveModel(0, -0.05)}
-            onZoomIn={() => zoomModel(1.15)}
-            onZoomOut={() => zoomModel(0.85)}
-            onReset={resetModel}
-          />
-        </>
-      )}
-
-      {activeSpecies && (
-        <SpeciesInfoPanel
-          species={activeSpecies}
-          isVisible={isPanelOpen}
-          onClose={() => setIsPanelOpen(false)}
-          onExit={onExit}
-        />
-      )}
-
-      {!isPanelOpen && !activeSpecies && !isInitializing && (
-        <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12 text-center">
-          <p className="text-sm text-slate-200">
-            Coloca una imagen objetivo dentro del recuadro.
-          </p>
-        </footer>
-      )}
-
-      <ARLoadingOverlay
-        isVisible={isInitializing}
-        status={status}
-        error={error}
-        onRetry={() => window.location.reload()}
-      />
-    </main>
-  );
+    init().catch(e=>{if(!dead){setError(describe(e));stop();}});
+    return()=>{dead=true;cleanupGesture?.();stop();for(const r of cache.values()){r.entry?.mixer.stopAllAction();disposeModel(r.entry?.model);}cache.clear();engine.current=null;};
+  },[speciesList,deviceId]);
+  return <><div ref={host} className="absolute inset-0 touch-none overflow-hidden"/>
+    {!panel&&<><header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/90 to-transparent p-4 pr-36 pb-8"><p className="text-xs font-bold tracking-widest text-emerald-400">BIOAR BENI 2.0</p><h1 className="text-xl font-bold">{species?.identity.commonName||'Reconocimiento de especies'}</h1><p className="text-xs">{fixed?'Modelo fijado a la vista de cámara':status}</p></header><div className="absolute right-2 top-2 z-30 flex flex-col gap-1"><button className={button} onClick={onExit}>Inicio</button><button className={button} onClick={onCamera}>Cámara</button><button className={button} onClick={()=>setReport(true)}>Pruebas</button></div></>}
+    {!species&&ready&&!error&&<div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-8"><div className="aspect-[4/3] w-full max-w-md rounded-3xl border-2 border-emerald-400/80"/></div>}
+    {species&&!panel&&<><div className="absolute bottom-28 left-2 right-2 z-30 flex flex-wrap justify-center gap-1 sm:bottom-24"><button className={button} onClick={()=>setPanel(true)}>Información</button><button className={button} onClick={toggleFixed}>{fixed?'Volver a seguir':'Fijar modelo'}</button>{clips.map((c,i)=><button className={button} key={i} onClick={()=>setClip(i)}>{c}</button>)}{clips.length>0&&<button className={button} onClick={pause}>{playing?'Pausar':'Reanudar'}</button>}<p className="w-full text-center text-[10px] text-white">1 dedo: girar · 2 dedos: mover, ampliar, girar · doble toque: restablecer</p></div><ARControls isVisible onRotateLeft={()=>rotate(-.2)} onRotateRight={()=>rotate(.2)} onMoveLeft={()=>move(-.05,0)} onMoveRight={()=>move(.05,0)} onMoveUp={()=>move(0,.05)} onMoveDown={()=>move(0,-.05)} onZoomIn={()=>zoom(1.15)} onZoomOut={()=>zoom(.85)} onReset={reset}/></>}
+    {species&&<SpeciesInfoPanel species={species} isVisible={panel} onClose={()=>setPanel(false)} onExit={onExit}/>}
+    {(!ready||error)&&<div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-slate-950/95 p-8 text-center"><h2 className="text-xl font-bold">{error?'No se pudo iniciar AR':status}</h2>{error&&<p className="text-red-200">{error}</p>}<button className={button} onClick={onCamera}>Seleccionar cámara / reintentar</button><button className={button} onClick={onExit}>Inicio</button></div>}
+    {report&&<div className="absolute inset-0 z-50 overflow-auto bg-slate-950/95 p-5"><h2 className="text-xl font-bold">Diagnóstico de reconocimiento</h2><p className="my-3 text-sm text-slate-300">Enfoca cada imagen durante 10 segundos y repite. Las pérdidas incluyen retirar la imagen voluntariamente; el delta mide movimiento del seguimiento, no exactitud absoluta.</p>{speciesList.map(s=>{const m=metrics.current.get(s.identity.id);return <p key={s.identity.id} className="border-b border-white/10 py-2 text-sm">{s.identity.commonName}: {m?.detecciones||0} detecciones / {m?.perdidas||0} pérdidas</p>;})}<div className="mt-4 flex gap-2"><button className={button} onClick={exportReport}>Exportar CSV</button><button className={button} onClick={()=>setReport(false)}>Cerrar</button></div></div>}
+  </>;
 }
-
-export default ARViewer;

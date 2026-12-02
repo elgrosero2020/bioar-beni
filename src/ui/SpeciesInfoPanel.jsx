@@ -101,6 +101,26 @@ function SpeciesInfoPanel({ species, isVisible, onClose, onExit }) {
             </InformationSection>
           </div>
 
+          {(species.media.modelCredit || species.media.modelNotice) && (
+            <InformationSection title="Sobre el modelo 3D">
+              {species.media.modelNotice && <p className="mb-2 text-amber-200">{species.media.modelNotice}</p>}
+              {species.media.modelCredit && (
+                <p>
+                  Autor:{' '}
+                  <a
+                    href={species.media.modelCredit.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-300 underline underline-offset-2"
+                  >
+                    {species.media.modelCredit.author}
+                  </a>{' '}
+                  · {species.media.modelCredit.license}
+                </p>
+              )}
+            </InformationSection>
+          )}
+
           <p className="mt-6 text-center text-xs text-slate-400">
             BioAR Beni · Experiencia educativa de realidad aumentada
           </p>

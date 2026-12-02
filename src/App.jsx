@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import ARViewer from './ar/ARViewer.jsx';
+import { lazy, Suspense, useEffect, useState } from 'react';
+const ARViewer = lazy(() => import('./ar/ARViewer.jsx'));
+const ThreeViewer = lazy(() => import('./ar/ThreeViewer.jsx'));
+const LoadingView = () => <main className="min-h-screen bg-slate-950 p-8 text-white">Cargando visor…</main>;
 import HomeScreen from './ui/HomeScreen.jsx';
 import SpeciesCatalog from './ui/SpeciesCatalog.jsx';
 import { getAllSpecies } from './species/index.js';
@@ -30,7 +32,7 @@ function HelpScreen({ onBack, onStartAR }) {
         <section className="mt-8 grid gap-5 md:grid-cols-3">
           {[
             ['Paso 1', 'Permite la cámara', 'Al iniciar la experiencia, autoriza el acceso a la cámara del dispositivo.'],
-            ['Paso 2', 'Enfoca la imagen', 'Coloca una imagen objetivo completa dentro del recuadro de reconocimiento.'],
+            ['Paso 2', 'Enfoca la imagen', 'Desde el catálogo, descarga una imagen objetivo e imprímela o muéstrala en otra pantalla. Después, enfócala con la cámara.'],
             ['Paso 3', 'Explora la especie', 'Consulta la información y utiliza los controles para rotar, mover, acercar o restablecer el modelo.'],
           ].map(([step, title, description]) => (
             <article
@@ -49,10 +51,13 @@ function HelpScreen({ onBack, onStartAR }) {
         <section className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Recomendaciones</h2>
           <ul className="mt-5 space-y-3 text-slate-300">
+            <li>Las imágenes objetivo se pueden descargar desde el catálogo de especies.</li>
+            <li>Para escanear con el teléfono, utiliza una impresión o una segunda pantalla que muestre la imagen.</li>
             <li>Mantén la imagen completa y bien iluminada.</li>
             <li>Evita reflejos intensos sobre la imagen.</li>
             <li>Mantén estable el dispositivo durante la detección.</li>
             <li>Acerca o aleja la cámara si no reconoce el objetivo.</li>
+            <li>Permite el acceso a la cámara. En teléfonos, utiliza una dirección HTTPS; en tu computadora puedes usar localhost.</li>
           </ul>
 
           <button
@@ -72,6 +77,7 @@ function App() {
   const [speciesList, setSpeciesList] = useState([]);
   const [currentView, setCurrentView] = useState('home');
   const [arSession, setArSession] = useState(0);
+  const [previewSpecies, setPreviewSpecies] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -116,11 +122,22 @@ function App() {
 
   if (currentView === 'ar') {
     return (
-      <ARViewer
+      <Suspense fallback={<LoadingView />}><ARViewer
         key={arSession}
         speciesList={speciesList}
         onExit={() => setCurrentView('home')}
-      />
+      /></Suspense>
+    );
+  }
+
+  if (currentView === 'model' && previewSpecies) {
+    return (
+      <Suspense fallback={<LoadingView />}><ThreeViewer
+        key={previewSpecies.identity.id}
+        species={previewSpecies}
+        onBack={() => setCurrentView('catalog')}
+        onStartAR={startAR}
+      /></Suspense>
     );
   }
 
@@ -130,6 +147,10 @@ function App() {
         speciesList={speciesList}
         onBack={() => setCurrentView('home')}
         onStartAR={startAR}
+        onPreviewModel={(species) => {
+          setPreviewSpecies(species);
+          setCurrentView('model');
+        }}
       />
     );
   }

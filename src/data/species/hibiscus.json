@@ -22,7 +22,13 @@
   },
   "media": {
     "model": "/models/Hibiscus.glb",
-    "targetImage": "/images/hibiscus-target.jpeg"
+    "targetImage": "/images/hibiscus-target.jpeg",
+    "modelCredit": {
+      "author": "VeeRuby Technologies Pvt Ltd",
+      "sourceUrl": "https://sketchfab.com/3d-models/hibiscus-flower-af897de85581408784668b7fc2ac63fb",
+      "originalTitle": "Hibiscus Flower",
+      "license": "CC BY 4.0"
+    }
   },
   "ar": {
     "target": "/targets/species.mind",

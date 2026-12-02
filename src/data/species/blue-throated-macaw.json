@@ -22,7 +22,7 @@
   },
   "media": {
     "model": "/models/BlueThroatedMacaw.glb",
-    "targetImage": "/images/blue-throated-macaw-target.jpg"
+    "targetImage": "/images/blue-throated-macaw-target.png"
   },
   "ar": {
     "target": "/targets/species.mind",

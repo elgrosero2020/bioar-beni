@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const FILTERS = [
   {
@@ -70,6 +70,7 @@ function SpeciesDetailsModal({
   species,
   onClose,
   onStartAR,
+  onPreviewModel,
 }) {
   if (!species) {
     return null;
@@ -77,7 +78,7 @@ function SpeciesDetailsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-3 py-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
@@ -86,7 +87,7 @@ function SpeciesDetailsModal({
       }}
     >
       <section
-        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-[2rem] border border-white/10 bg-slate-950 text-white shadow-2xl"
+        className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-[2rem] border border-white/10 bg-slate-950 text-white shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="species-details-title"
@@ -198,7 +199,48 @@ function SpeciesDetailsModal({
               </article>
             </div>
 
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            {(species.media.modelCredit || species.media.modelNotice) && (
+              <section className="mt-7 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
+                {species.media.modelNotice && <p className="mb-2 text-amber-200">{species.media.modelNotice}</p>}
+                {species.media.modelCredit && (
+                  <p>
+                    Crédito del modelo 3D:{' '}
+                    <a
+                      href={species.media.modelCredit.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
+                    >
+                      {species.media.modelCredit.author}
+                    </a>{' '}
+                    · {species.media.modelCredit.license}
+                  </p>
+                )}
+              </section>
+            )}
+
+            <section className="mt-7 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4">
+              <h3 className="text-sm font-bold text-emerald-300">Imagen para activar la realidad aumentada</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-300">
+                Descarga esta imagen y muéstrala impresa o en otra pantalla. Después, enfócala con la cámara del dispositivo.
+              </p>
+              <a
+                href={species.media.targetImage}
+                download={`${species.identity.id}-objetivo.${species.media.targetImage.split('.').pop()}`}
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-200 transition hover:bg-emerald-500/25 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              >
+                Descargar imagen objetivo
+              </a>
+            </section>
+
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <button
+                type="button"
+                onClick={onPreviewModel}
+                className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-6 py-3 font-bold text-emerald-200 transition hover:bg-emerald-500/25 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+              >
+                Ver modelo 3D sin cámara
+              </button>
               <button
                 type="button"
                 onClick={onStartAR}
@@ -226,12 +268,30 @@ function SpeciesCatalog({
   speciesList,
   onBack,
   onStartAR,
+  onPreviewModel,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] =
     useState('all');
   const [selectedSpecies, setSelectedSpecies] =
     useState(null);
+
+  useEffect(() => {
+    if (!selectedSpecies) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setSelectedSpecies(null);
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedSpecies]);
 
   const filteredSpecies = useMemo(() => {
     const normalizedSearch = normalizeText(searchTerm);
@@ -474,6 +534,10 @@ function SpeciesCatalog({
         onStartAR={() => {
           setSelectedSpecies(null);
           onStartAR();
+        }}
+        onPreviewModel={() => {
+          onPreviewModel(selectedSpecies);
+          setSelectedSpecies(null);
         }}
       />
     </main>

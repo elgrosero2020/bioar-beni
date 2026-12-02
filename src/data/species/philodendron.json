@@ -22,7 +22,13 @@
   },
   "media": {
     "model": "/models/Philodendron.glb",
-    "targetImage": "/images/philodendron-target.jpeg"
+    "targetImage": "/images/philodendron-target.jpeg",
+    "modelCredit": {
+      "author": "Seifurt",
+      "sourceUrl": "https://sketchfab.com/3d-models/philodendron-f5910713c46945beb30ed20608c66898",
+      "originalTitle": "Philodendron",
+      "license": "CC BY 4.0"
+    }
   },
   "ar": {
     "target": "/targets/species.mind",
